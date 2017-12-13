@@ -6,6 +6,7 @@ from flask import Flask, g, request
 
 from models.database import ImportacaoProdutos, Registrar_produto, Usuario, db
 from routes.api_importar_produtos_pdf import importar_produtos_pdf
+from service.product_image_curation import inspect_product_image
 from service.product_pdf_import import (
     PdfOcrUnavailableError,
     _extrair_tabelas_largura_fixa,
@@ -14,6 +15,32 @@ from service.product_pdf_import import (
     find_and_upload_product_image,
     upload_product_image,
 )
+
+
+class ProductImageCurationTests(unittest.TestCase):
+    def test_visual_curation_does_not_require_ocr(self):
+        from PIL import Image, ImageDraw
+
+        image = Image.new("RGB", (800, 800), "white")
+        ImageDraw.Draw(image).rectangle((250, 200, 480, 550), fill="blue")
+        buffer = io.BytesIO()
+        image.save(buffer, format="JPEG")
+
+        with patch.dict("sys.modules", {"pytesseract": None}):
+            result, normalized_image = inspect_product_image(
+                buffer.getvalue(),
+                {"nome": "Camisa azul", "tipo": "Moda"},
+                {
+                    "title": "Camisa azul moda",
+                    "source": "Catálogo",
+                    "source_url": "https://shop.example/camisa-azul",
+                    "image_url": "https://images.example/camisa-azul.jpg",
+                },
+            )
+
+        self.assertIsNone(result["rejection_reason"])
+        self.assertTrue(result["white_background_confirmed"])
+        self.assertIsNotNone(normalized_image)
 
 
 class ProductPdfParsingTests(unittest.TestCase):

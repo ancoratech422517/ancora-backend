@@ -19,22 +19,19 @@ produtos numa pré-visualização antes de confirmar; as pré-visualizações ex
 após 30 minutos. O importador não rejeita nem corta nomes, categorias ou
 detalhes por comprimento. PDFs digitalizados requerem Tesseract OCR com os
 idiomas português e inglês; a imagem Docker instala esse motor e os dados de
-idioma necessários. A curadoria das imagens usa OCR para rejeitar selos,
-promoções e texto sobreposto; por isso, o backend local também precisa do
-Tesseract e dos idiomas português e inglês. A imagem só é guardada quando a
-consulta e os metadados correspondem ao produto, o fundo branco e o
-enquadramento passam pela análise visual e a confiança mínima é atingida. Se
+idioma necessários. A curadoria de imagens não usa OCR: verifica a
+correspondência da pesquisa e dos metadados, o fundo branco, a resolução, o
+enquadramento e uma pontuação mínima. Se
 nenhuma candidata passar, a pré-visualização devolve curadoria_imagem no
 formato JSON definido e mantém o produto sem foto.
 
 ## Catálogo oficial automático
 
-Os PDFs versionados em `new_backend-main/catalog_pdfs` são incluídos na imagem Docker,
-analisados durante a construção e sincronizados automaticamente no arranque para
-a conta oficial `Âncora Ecommerce` (`ancoranew18@gmail.com`). A sincronização é
-idempotente: atualiza os produtos já importados e não duplica o catálogo. Não há
-limite configurado para páginas ou produtos. Os preços guardados incluem o
-acréscimo de 10% e os dados não são processados pelo Assistente.
+Os PDFs versionados em `new_backend-main/catalog_pdfs` são incluídos na imagem
+Docker e analisados durante a construção do manifesto. A aplicação não chama
+`sync_official_product_catalog()` no arranque; a sincronização do catálogo só
+ocorre quando essa função é invocada explicitamente. A função é idempotente e
+associa os produtos à conta oficial `Âncora Ecommerce`.
 
 Configure `OFFICIAL_STORE_EMAIL` e `OFFICIAL_STORE_NAME` apenas se precisar de
 alterar a identidade da loja; `OFFICIAL_CATALOG_PDF_DIR` permite mudar a pasta
@@ -45,6 +42,14 @@ O catálogo preserva o crédito do fotógrafo e o link para o seu perfil; ao usa
 uma imagem, o backend também notifica o endpoint de download do Unsplash. A
 pesquisa e o enriquecimento automático do catálogo requerem `UNSPLASH_ACCESS_KEY`.
 Uma falha de imagem é registada no log e não impede o carregamento dos produtos.
+
+## Escala horizontal
+
+Configure `REDIS_URL` para partilhar eventos Socket.IO e limites de requisições
+entre processos. Sem Redis, ambos usam estado local ao processo e não oferecem
+coordenação completa entre instâncias. O deploy mantém um worker Gunicorn por
+instância; aumente-o apenas depois de medir a carga e dimensionar o pool da base
+de dados.
 
 ## Confirmação de email e recuperação de senha
 

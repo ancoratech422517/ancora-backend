@@ -3,11 +3,6 @@ import re
 import unicodedata
 
 
-PROMOTIONAL_TERMS = {
-    "oferta", "promocao", "gratis", "desconto", "compre", "aproveite",
-    "imperdivel", "liquidacao", "frete gratis", "leve 2", "sale",
-    "discount", "free", "limited offer", "buy now", "best seller",
-}
 GRAPHIC_TERMS = {
     "infografico", "infographic", "diagrama", "diagram", "fluxograma",
     "screenshot", "printscreen", "captura de ecran", "meme", "banner",
@@ -165,9 +160,8 @@ def inspect_product_image(image_bytes, product, candidate):
 
     try:
         from PIL import Image, ImageOps
-        from pytesseract import Output, image_to_data
     except Exception:
-        return _empty_result(cleaned_query, "A validacao de imagem/OCR nao esta instalada no servidor."), None
+        return _empty_result(cleaned_query, "A validacao visual nao esta instalada no servidor."), None
 
     try:
         with Image.open(io.BytesIO(image_bytes)) as source:
@@ -250,67 +244,6 @@ def inspect_product_image(image_bytes, product, candidate):
     margin_ratio = min(left / sw, top / sh, (sw - right - 1) / sw, (sh - bottom - 1) / sh)
     if occupancy < 0.025 or occupancy > 0.93 or margin_ratio < 0.012:
         rejected = _empty_result(cleaned_query, "O produto esta pequeno demais, cortado ou encosta no limite da imagem.")
-        rejected["white_background_confirmed"] = True
-        return rejected, None
-
-    try:
-        import pytesseract
-        ocr_image = sample
-        if max(width, height) > 1800:
-            scale = 1800 / max(width, height)
-            ocr_image = sample.resize((round(width * scale), round(height * scale)))
-        ocr_data = image_to_data(
-            ocr_image,
-            lang="por+eng",
-            config="--psm 11",
-            output_type=Output.DICT,
-            timeout=7,
-        )
-        ocr_scale_x = sw / ocr_image.width
-        ocr_scale_y = sh / ocr_image.height
-    except Exception:
-        rejected = _empty_result(
-            cleaned_query,
-            "Nao foi possivel validar textos: instale Tesseract com os idiomas portugues e ingles.",
-        )
-        rejected["white_background_confirmed"] = True
-        return rejected, None
-
-    words = []
-    text_area = 0
-    outside_text = False
-    for index, raw_text in enumerate(ocr_data.get("text", [])):
-        text = str(raw_text or "").strip()
-        try:
-            confidence = float(ocr_data.get("conf", [])[index])
-        except (ValueError, TypeError, IndexError):
-            confidence = -1
-        if confidence < 40 or not re.search(r"[A-Za-z0-9]", text):
-            continue
-        words.append(text)
-        try:
-            x = round(int(ocr_data["left"][index]) * ocr_scale_x)
-            y = round(int(ocr_data["top"][index]) * ocr_scale_y)
-            w = round(int(ocr_data["width"][index]) * ocr_scale_x)
-            h = round(int(ocr_data["height"][index]) * ocr_scale_y)
-        except (ValueError, TypeError, KeyError, IndexError):
-            continue
-        text_area += max(0, w) * max(0, h)
-        tolerance_x = round(sw * 0.04)
-        tolerance_y = round(sh * 0.04)
-        if (
-            x < left - tolerance_x or y < top - tolerance_y
-            or x + w > right + tolerance_x or y + h > bottom + tolerance_y
-        ):
-            outside_text = True
-
-    ocr_text = _fold(" ".join(words))
-    if any(term in ocr_text for term in PROMOTIONAL_TERMS):
-        rejected = _empty_result(cleaned_query, "A imagem contem texto promocional ou selo de oferta.")
-        rejected["white_background_confirmed"] = True
-        return rejected, None
-    if outside_text or len(words) > 22 or len(ocr_text) > 120 or text_area / (sw * sh) > 0.06:
-        rejected = _empty_result(cleaned_query, "A imagem contem texto ou marcas sobrepostos fora do produto.")
         rejected["white_background_confirmed"] = True
         return rejected, None
 

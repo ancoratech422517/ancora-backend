@@ -9,7 +9,6 @@ from flask import Flask, jsonify, request
 from werkzeug.exceptions import HTTPException
 from flask_cors import CORS
 from sqlalchemy import inspect, text
-from ancorashield.auth.rate_limit import RateLimiter
 from models.database import db
 from service.database_schema import ensure_columns
 from service.referral_codes import ensure_referral_schema
@@ -17,6 +16,8 @@ from service.security_audit import initialize_security_audit
 from service.security_tokens import initialize_api_security, protect_private_routes
 from service.lifecycle_cleanup import iniciar_limpeza_periodica
 from service.chat_message_queue import iniciar_worker_persistencia_mensagens
+from service.auth_rate_limit import RedisBackedRateLimiter
+from service.database_config import configure_database
 from service.frontend_origin import CAPACITOR_ORIGINS, configured_frontend_origin
 from flask_talisman import Talisman
 from flask_migrate import Migrate
@@ -191,7 +192,11 @@ CORS(app, resources={r"/*": {
 
 app.config["CORS_ORIGINS"] = CORS_ORIGINS
 
-auth_rate_limiter = RateLimiter(max_requests=10, window_seconds=300)
+auth_rate_limiter = RedisBackedRateLimiter(
+    max_requests=10,
+    window_seconds=300,
+    scope="login",
+)
 
 
 @app.before_request
@@ -265,30 +270,15 @@ Talisman(app,
 DATABASE_URL = os.getenv("DATABASE_URL")
 
 if DATABASE_URL:
-    if DATABASE_URL.startswith("postgres://"):
-        DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql://", 1)
-        app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {
-            "pool_pre_ping": True,
-            "pool_recycle": 300,
-            "pool_timeout": 30,
-            "connect_args": {
-                "connect_timeout": 20,
-                "keepalives": 1,
-                "keepalives_idle": 30,
-                "keepalives_interval": 10,
-                "keepalives_count": 5,
-            }
-        }
-
+    DATABASE_URL = configure_database(app, DATABASE_URL)
     print("🔗 Usando Neon (PostgreSQL)")
 else:
     if not DEBUG:
         raise RuntimeError("DATABASE_URL must be configured outside DEBUG mode.")
     DATABASE_URL = "sqlite:///ecommerce.db"
+    DATABASE_URL = configure_database(app, DATABASE_URL)
     print("⚠️ DATABASE_URL não encontrada → Usando SQLite local")
 
-app.config['SQLALCHEMY_DATABASE_URI'] = DATABASE_URL
-app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['SECRET_KEY'] = SECRET_KEY
 app.config['FRONTEND_URL'] = os.getenv('FRONTEND_URL') or 'https://ancora-ecommerc-tawny.vercel.app'
 app.config['DIZANPAY_API_KEY'] = os.getenv('DIZANPAY_API_KEY')

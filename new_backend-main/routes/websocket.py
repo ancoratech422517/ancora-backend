@@ -20,9 +20,17 @@ if os.environ.get("DEBUG", "False").strip().lower() in {"1", "true", "yes"}:
         "http://10.140.176.115:5173",
     ])
 
+debug_enabled = os.environ.get("DEBUG", "False").strip().lower() in {
+    "1",
+    "true",
+    "yes",
+}
+
 socketio = SocketIO(
-    logger=True,
-    engineio_logger=True,
+    logger=debug_enabled,
+    engineio_logger=debug_enabled,
     async_mode="gevent",
     cors_allowed_origins=CORS_ALLOWED_ORIGINS,
+    message_queue=os.environ.get("REDIS_URL") or None,
+    channel="ancora",
 )

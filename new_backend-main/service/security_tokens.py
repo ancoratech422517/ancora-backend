@@ -4,10 +4,10 @@ from collections.abc import Iterable
 from typing import Any
 
 from ancorashield import SessionTokenManager
-from ancorashield.auth.rate_limit import RateLimiter
 from ancorashield.integrations.flask import ApiSecurity, secure_route
 from flask import Flask, current_app, request
 
+from service.auth_rate_limit import RedisBackedRateLimiter
 
 ACCESS_TOKEN_MANAGER_KEY = "ancorashield.access_token_manager"
 REFRESH_TOKEN_MANAGER_KEY = "ancorashield.refresh_token_manager"
@@ -94,7 +94,10 @@ def initialize_api_security(app: Flask) -> None:
     api_security = ApiSecurity(
         token_manager=access_manager,
         audit_log=audit_log,
-        rate_limiter=RateLimiter(max_requests=120, window_seconds=60),
+        rate_limiter=RedisBackedRateLimiter(
+            max_requests=120,
+            window_seconds=60,
+        ),
         max_request_bytes=app.config.get("MAX_CONTENT_LENGTH", 1024 ** 3),
     )
     api_security.init_app(app)

@@ -1086,8 +1086,6 @@ def find_and_upload_product_image(access_key, product):
         curation, _ = inspect_product_image(image_bytes, product, metadata)
         if curation["rejection_reason"] is not None:
             last_rejection = curation
-            if "instale Tesseract" in curation["rejection_reason"]:
-                break
             continue
         curation["image_url"] = image_url
         return {
