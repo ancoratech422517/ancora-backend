@@ -5,10 +5,12 @@ import { clearAccessToken, fetchComAuth, getAccessToken } from './utils/api'
 import { saveChatHistory, saveChatMessage } from './utils/offlineStorage'
 
 const CHAT_THEME_STORAGE_KEY = "ancora-chat-theme"
+const nova_url = "https://ancora-backend-vomc.onrender.com"
+const antiga_url = "https://ancora-backend-09zc.onrender.com"
 const url = (
   import.meta.env.DEV
-    ? "https://ancora-backend-09zc.onrender.com" || "https://ancora-backend-09zc.onrender.com"
-    : "https://ancora-backend-09zc.onrender.com"
+    ? nova_url || nova_url
+    : nova_url
 ).replace(/\/+$/, "")
 
 function aguardarSocketConectado(socket) {
