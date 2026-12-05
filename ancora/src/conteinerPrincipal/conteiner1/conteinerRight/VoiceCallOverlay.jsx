@@ -78,6 +78,7 @@ function AudioCallControls({
   tipoChamada,
   onToggleTipo,
   onInviteUser,
+  showInviteUser = true,
 }) {
   const room = useRoomContext();
 
@@ -138,19 +139,21 @@ function AudioCallControls({
                 : <><rect x="3" y="6" width="12" height="12" rx="2" /><path d="m15 10 6-4v12l-6-4" /></>}
             </svg>
           </button>
-          <button
-            type="button"
-            className="voice-call-button"
-            aria-label="Convidar amigo para a chamada"
-            title="Convidar amigo"
-            onClick={onInviteUser}
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-              <circle cx="10" cy="7" r="4" />
-              <path d="M19 8v6M16 11h6" />
-            </svg>
-          </button>
+          {showInviteUser && (
+            <button
+              type="button"
+              className="voice-call-button"
+              aria-label="Convidar amigo para a chamada"
+              title="Convidar amigo"
+              onClick={onInviteUser}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                <circle cx="10" cy="7" r="4" />
+                <path d="M19 8v6M16 11h6" />
+              </svg>
+            </button>
+          )}
           <button type="button" className="voice-call-button voice-call-button--end" aria-label="Encerrar chamada" onClick={onHangup}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15c5-5 13-5 18 0l-2.5 3-3.5-1.5V14c-2-.8-4-.8-6 0v2.5L5.5 18z" /></svg>
           </button>
@@ -268,6 +271,18 @@ export default function VoiceCallOverlay() {
       }
       chamadaRecebidaDePush({ ...convite, type: "voice_call" });
     };
+    const receberChamadaGrupo = (convite) => {
+      if (useUserStore.getState().chamadaVozAtiva) return;
+      chamadaRecebidaDePush({ ...convite, type: "voice_call" });
+    };
+    const receberFimChamadaGrupo = (evento) => {
+      const atual = useUserStore.getState().chamadaVozAtiva;
+      if (!atual?.isGroupCall || atual.callId !== evento?.call_id) return;
+      setToken(null);
+      setServerUrl(null);
+      pararSomChamada();
+      setChamadaVozAtiva(null);
+    };
     const receberEstado = (estado) => {
       const chamadaAtual = useUserStore.getState().chamadaVozAtiva;
       if (!chamadaAtual || chamadaAtual.callId !== estado?.call_id) return;
@@ -325,12 +340,16 @@ export default function VoiceCallOverlay() {
     };
 
     socket.on("chamada_voz_recebida", receberChamada);
+    socket.on("chamada_voz_grupo_recebida", receberChamadaGrupo);
     socket.on("chamada_voz_status", receberEstado);
+    socket.on("chamada_voz_grupo_encerrada", receberFimChamadaGrupo);
     return () => {
       socket.off("chamada_voz_recebida", receberChamada);
+      socket.off("chamada_voz_grupo_recebida", receberChamadaGrupo);
       socket.off("chamada_voz_status", receberEstado);
+      socket.off("chamada_voz_grupo_encerrada", receberFimChamadaGrupo);
     };
-  }, [socket, pararSomChamada]);
+  }, [socket, pararSomChamada, setChamadaVozAtiva]);
 
   useEffect(() => {
     if (!usuario?.id || pushListenerUser.current === String(usuario.id)) return undefined;
@@ -370,11 +389,19 @@ export default function VoiceCallOverlay() {
       room_name: roomName,
       caller_id: callerId,
       caller_name: parametros.get("voice_caller_name"),
+      call_scope: parametros.get("voice_call_scope"),
+      group_room: parametros.get("voice_group_room"),
+      group_name: parametros.get("voice_group_name"),
+      call_type: parametros.get("voice_call_type"),
     });
     parametros.delete("voice_call_id");
     parametros.delete("voice_room");
     parametros.delete("voice_caller");
     parametros.delete("voice_caller_name");
+    parametros.delete("voice_call_scope");
+    parametros.delete("voice_group_room");
+    parametros.delete("voice_group_name");
+    parametros.delete("voice_call_type");
     const query = parametros.toString();
     window.history.replaceState(
       {},
@@ -383,12 +410,14 @@ export default function VoiceCallOverlay() {
     );
   }, []);
 
-  const authorizationPeerId = chamada?.authorizationPeerId || chamada?.peerId;
+  const authorizationPeerId = chamada?.isGroupCall
+    ? null
+    : chamada?.authorizationPeerId || chamada?.peerId;
 
   useEffect(() => {
     if (
       !chamada?.callId
-      || !authorizationPeerId
+      || (!chamada?.isGroupCall && !authorizationPeerId)
       || !usuario?.id
       || chamada.status !== "connecting"
     ) return undefined;
@@ -401,7 +430,9 @@ export default function VoiceCallOverlay() {
           body: JSON.stringify({
             callId: chamada.callId,
             roomName: chamada.roomName,
-            peerId: authorizationPeerId,
+            ...(chamada.isGroupCall
+              ? { callMode: "group", groupRoom: chamada.groupRoom }
+              : { peerId: authorizationPeerId }),
             callType: chamada.type || "voice",
           }),
         });
@@ -425,7 +456,7 @@ export default function VoiceCallOverlay() {
     return () => {
       cancelada = true;
     };
-  }, [chamada?.callId, chamada?.status, chamada?.roomName, authorizationPeerId, chamada?.type, usuario?.id, urlBancoDeDados]);
+  }, [chamada?.callId, chamada?.status, chamada?.roomName, chamada?.groupRoom, chamada?.isGroupCall, authorizationPeerId, chamada?.type, usuario?.id, urlBancoDeDados]);
 
   useEffect(() => {
     if (chamada?.status !== "connected") {
@@ -446,7 +477,15 @@ export default function VoiceCallOverlay() {
     if (!atual) return;
 
     pararSomChamada();
-    if (atual.direction === "incoming" && atual.status === "ringing") {
+    if (atual.isGroupCall) {
+      if (atual.direction === "outgoing" && resposta === "ended") {
+        socket?.emit("chamada_voz_grupo_encerrar", {
+          call_id: atual.callId,
+          room_name: atual.roomName,
+          group_room: atual.groupRoom,
+        });
+      }
+    } else if (atual.direction === "incoming" && atual.status === "ringing") {
       socket?.emit("responder_chamada_voz", {
         call_id: atual.callId,
         room_name: atual.roomName,
@@ -472,6 +511,12 @@ export default function VoiceCallOverlay() {
         status: "error",
         error: "Conecte-se à sua conta e tente novamente.",
       }));
+      return;
+    }
+
+    if (chamada.isGroupCall) {
+      pararSomChamada();
+      atualizarChamada(chamada.callId, (atual) => ({ ...atual, status: "connecting" }));
       return;
     }
 
@@ -570,7 +615,7 @@ export default function VoiceCallOverlay() {
     (amigo) => String(amigo?.id_amigo) !== String(chamada.peerId)
       && String(amigo?.id_amigo) !== String(usuario?.id),
   );
-  const painelConvites = mostrarConvites && (
+  const painelConvites = mostrarConvites && !chamada.isGroupCall && (
     <div className="voice-call-invite-panel">
       <label htmlFor="voice-call-invite">Convidar para a chamada</label>
       <select
@@ -643,16 +688,18 @@ export default function VoiceCallOverlay() {
                   >
                     🎙️
                   </button>
-                  <button
-                    type="button"
-                    className="sunset-control"
-                    onClick={() => setMostrarConvites((ativo) => !ativo)}
-                    aria-label="Convidar amigo para a chamada"
-                    aria-expanded={mostrarConvites}
-                    title="Convidar amigo"
-                  >
-                    ＋
-                  </button>
+                  {!chamada.isGroupCall && (
+                    <button
+                      type="button"
+                      className="sunset-control"
+                      onClick={() => setMostrarConvites((ativo) => !ativo)}
+                      aria-label="Convidar amigo para a chamada"
+                      aria-expanded={mostrarConvites}
+                      title="Convidar amigo"
+                    >
+                      ＋
+                    </button>
+                  )}
                 </>
               )}
               floatingPanel={painelConvites}
@@ -673,6 +720,7 @@ export default function VoiceCallOverlay() {
                   tipoChamada={chamada.type || "voice"}
                   onToggleTipo={alternarTipoChamada}
                   onInviteUser={() => setMostrarConvites((ativo) => !ativo)}
+                  showInviteUser={!chamada.isGroupCall}
                 />
                 {painelConvites}
               </div>

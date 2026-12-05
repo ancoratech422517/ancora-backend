@@ -6,6 +6,7 @@ from flask import Blueprint, current_app, g, jsonify, request
 from livekit import api
 
 from models.database import Turma_Aula, Usuario, db
+from service.chat_room_access import user_can_access_turma_chat_room
 from service.friend_access import user_can_view_friend_status
 from service.turma_access import user_is_turma_member
 
@@ -90,20 +91,34 @@ def get_livekit_call_token():
         return jsonify({"error": "Dados da chamada inválidos"}), 400
     try:
         call_id = str(UUID(str(data.get("callId"))))
-        peer_id = int(data.get("peerId"))
     except (TypeError, ValueError, AttributeError):
         return jsonify({"error": "Identificador de chamada inválido"}), 400
 
     room_name = data.get("roomName")
     call_type = str(data.get("callType") or data.get("call_type") or "voice").lower()
-    if (
-        user.id == peer_id
-        or room_name != f"voice-{call_id}"
-        or call_type not in {"voice", "video"}
-    ):
+    if call_type not in {"voice", "video"}:
         return jsonify({"error": "Sala ou participante inválido"}), 400
-    if not user_can_view_friend_status(user.id, peer_id):
-        return jsonify({"error": "A chamada só pode ocorrer entre amigos sem bloqueio"}), 403
+
+    if data.get("callMode") == "group":
+        group_room = data.get("groupRoom")
+        if (
+            not isinstance(group_room, str)
+            or not group_room.strip()
+            or room_name != f"group-call-{call_id}"
+        ):
+            return jsonify({"error": "Sala ou participante inválido"}), 400
+        if not user_can_access_turma_chat_room(user.id, group_room.strip()):
+            return jsonify({"error": "Não tens acesso a esta chamada da turma"}), 403
+    else:
+        try:
+            peer_id = int(data.get("peerId"))
+        except (TypeError, ValueError, AttributeError):
+            return jsonify({"error": "Identificador de chamada inválido"}), 400
+        if user.id == peer_id or room_name != f"voice-{call_id}":
+            return jsonify({"error": "Sala ou participante inválido"}), 400
+        if not user_can_view_friend_status(user.id, peer_id):
+            return jsonify({"error": "A chamada só pode ocorrer entre amigos sem bloqueio"}), 403
+
     if not _livekit_configured():
         return jsonify({"error": "Configuração do LiveKit incompleta no servidor"}), 503
 

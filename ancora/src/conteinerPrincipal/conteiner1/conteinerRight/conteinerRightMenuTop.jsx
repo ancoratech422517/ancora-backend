@@ -10,7 +10,7 @@ import { MenuMobileRight } from "./js/menuMobile";
 import Perfil from "../../../assets/img_fundo_vazio/perfil.png"
 import { CHAT_THEMES, DEFAULT_CHAT_THEME } from "./chatThemes";
 import { ANIMATED_CHAT_SCENES } from "./animatedChatScenes";
-import { iniciarChamadaVoz } from "./voiceCalls";
+import { iniciarChamadaGrupo, iniciarChamadaVoz } from "./voiceCalls";
 import { ASSISTANT_CHAT_TYPE } from "../../assistente/assistantConfig";
 import AssistantLogo from "../../../assets/IMGPERFIL.png";
 export default function ConteinerRightMenuTop({
@@ -33,9 +33,27 @@ export default function ConteinerRightMenuTop({
         urlBancoDeDados , 
         dadosUsuario,
         chamadaVozAtiva,
+        Tipo_Chat_Turma,
         returnFromAssistantChat,
     } = useUserStore();
     const isAssistantChat = ChatAtivo?.tipo_chat === ASSISTANT_CHAT_TYPE;
+    const isGroupChat = Boolean(Tipo_Chat_Turma && ChatAtivo?.nossa_sala && !isAssistantChat);
+    const iniciarChamada = (tipo) => {
+        if (isGroupChat) {
+            return iniciarChamadaGrupo({
+                socket,
+                dadosUsuario,
+                turma: ChatAtivo,
+                tipo,
+            });
+        }
+        return iniciarChamadaVoz({
+            socket,
+            dadosUsuario,
+            destinatario: ChatAtivo,
+            tipo,
+        });
+    };
 
     // 2. Buscamos o status atualizado diretamente no array de amigos
     const amigoNoEstado = amigos.find(
@@ -259,12 +277,7 @@ export default function ConteinerRightMenuTop({
                     aria-label={`Ligar para ${ChatAtivo.nome_amigo}`}
                     title="Iniciar chamada de voz"
                     disabled={Boolean(chamadaVozAtiva)}
-                    onClick={() => void iniciarChamadaVoz({
-                        socket,
-                        dadosUsuario,
-                        destinatario: ChatAtivo,
-                        tipo: "voice",
-                    })}
+                    onClick={() => void iniciarChamada("voice")}
                 >
                     <Telefone />
                 </button>}
@@ -274,12 +287,7 @@ export default function ConteinerRightMenuTop({
                     aria-label={`Iniciar vídeo chamada com ${ChatAtivo.nome_amigo}`}
                     title="Iniciar vídeo chamada"
                     disabled={Boolean(chamadaVozAtiva)}
-                    onClick={() => void iniciarChamadaVoz({
-                        socket,
-                        dadosUsuario,
-                        destinatario: ChatAtivo,
-                        tipo: "video",
-                    })}
+                    onClick={() => void iniciarChamada("video")}
                 >
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                         <path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h8A2.5 2.5 0 0 1 16 7.5v9A2.5 2.5 0 0 1 13.5 19h-8A2.5 2.5 0 0 1 3 16.5z" />

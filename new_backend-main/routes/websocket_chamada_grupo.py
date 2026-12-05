@@ -12,6 +12,7 @@ from routes.websoket_conectUser import (
 from models.database import Agendar_Live_Turma, Amigo, Turma_Aula, Usuario, db
 from service.pushy_service import FRONTEND_PUBLIC_URL, enviar_notificacao_pushy
 from service.lifecycle_cleanup import registrar_entrada_live, registrar_saida_live
+from service.chat_room_access import user_can_access_turma_chat_room
 
 
 def _sala_live(sala_turma):
@@ -62,6 +63,20 @@ def _identificar_sala_chamada(data):
         return None, None
 
     room_name = f"voice-{call_id}"
+    if data.get("room_name") != room_name:
+        return None, None
+    return call_id, room_name
+
+
+def _identificar_sala_chamada_grupo(data):
+    if not isinstance(data, dict):
+        return None, None
+    try:
+        call_id = str(UUID(str(data.get("call_id"))))
+    except (TypeError, ValueError, AttributeError):
+        return None, None
+
+    room_name = f"group-call-{call_id}"
     if data.get("room_name") != room_name:
         return None, None
     return call_id, room_name
@@ -259,6 +274,134 @@ def chamada_voz_iniciar(data):
             "erro": "O usuário está offline e não foi possível enviar a notificação de chamada",
         }
     return {"ok": True, "delivery": "push"}
+
+
+@socketio.on("chamada_voz_grupo_iniciar")
+def chamada_voz_grupo_iniciar(data):
+    id_remetente = _normalizar_id_usuario(get_user_id_from_cookie())
+    if id_remetente is None:
+        return {"ok": False, "erro": "Sessão expirada"}
+
+    call_id, room_name = _identificar_sala_chamada_grupo(data)
+    group_room = data.get("group_room") if isinstance(data, dict) else None
+    if (
+        not call_id
+        or not isinstance(group_room, str)
+        or not group_room.strip()
+        or not user_can_access_turma_chat_room(id_remetente, group_room.strip())
+    ):
+        return {"ok": False, "erro": "Sala ou participante inválido"}
+
+    turma = Turma_Aula.query.filter_by(
+        sala_Turma=group_room.strip(),
+        tipo_usuario_Turma="admin",
+    ).first()
+    remetente = db.session.get(Usuario, id_remetente)
+    if turma is None or remetente is None:
+        return {"ok": False, "erro": "Turma ou utilizador não encontrado"}
+
+    call_type = str(data.get("call_type") or data.get("callType") or "voice").lower()
+    convite = {
+        "call_id": call_id,
+        "room_name": room_name,
+        "group_room": group_room.strip(),
+        "group_name": turma.nome_Turma,
+        "call_scope": "group",
+        "caller_id": str(id_remetente),
+        "caller_name": remetente.nome,
+        "caller_photo": remetente.foto_usuario,
+        "call_type": "video" if call_type == "video" else "voice",
+        "sound": "default",
+    }
+
+    membros = Turma_Aula.query.filter_by(sala_Turma=group_room.strip()).all()
+    destinatarios = set()
+    online_notificados = 0
+    push_notificados = 0
+    for membro in membros:
+        for valor_id in (membro.id_admin_Turma, membro.id_aluno_Turma):
+            id_destinatario = _normalizar_id_usuario(valor_id)
+            if (
+                id_destinatario is None
+                or id_destinatario == id_remetente
+                or id_destinatario in destinatarios
+            ):
+                continue
+            destinatarios.add(id_destinatario)
+            id_destinatario_str = str(id_destinatario)
+            if usuarios_online.get(id_destinatario_str):
+                socketio.emit(
+                    "chamada_voz_grupo_recebida",
+                    convite,
+                    room=id_destinatario_str,
+                )
+                online_notificados += 1
+                continue
+
+            query = urlencode({
+                "voice_call_id": call_id,
+                "voice_room": room_name,
+                "voice_caller": str(id_remetente),
+                "voice_caller_name": remetente.nome,
+                "voice_call_scope": "group",
+                "voice_group_room": group_room.strip(),
+                "voice_group_name": turma.nome_Turma,
+                "voice_call_type": convite["call_type"],
+            })
+            if enviar_notificacao_pushy(
+                id_destinatario_str,
+                f"Chamada na turma {turma.nome_Turma}",
+                f"{remetente.nome} iniciou uma chamada de {convite['call_type']} na turma.",
+                {
+                    "type": "voice_call",
+                    "notification_type": "chamada_voz",
+                    "sender_id": str(id_remetente),
+                    **convite,
+                    "url": f"{FRONTEND_PUBLIC_URL.rstrip('/')}/?{query}",
+                },
+            ):
+                push_notificados += 1
+
+    return {
+        "ok": True,
+        "online_recipients": online_notificados,
+        "push_recipients": push_notificados,
+    }
+
+
+@socketio.on("chamada_voz_grupo_encerrar")
+def chamada_voz_grupo_encerrar(data):
+    id_remetente = _normalizar_id_usuario(get_user_id_from_cookie())
+    call_id, _ = _identificar_sala_chamada_grupo(data)
+    group_room = data.get("group_room") if isinstance(data, dict) else None
+    if (
+        id_remetente is None
+        or not call_id
+        or not isinstance(group_room, str)
+        or not user_can_access_turma_chat_room(id_remetente, group_room.strip())
+    ):
+        return {"ok": False, "erro": "Encerramento de chamada inválido"}
+
+    membros = Turma_Aula.query.filter_by(sala_Turma=group_room.strip()).all()
+    destinatarios = set()
+    for membro in membros:
+        for valor_id in (membro.id_admin_Turma, membro.id_aluno_Turma):
+            id_destinatario = _normalizar_id_usuario(valor_id)
+            if (
+                id_destinatario is None
+                or id_destinatario == id_remetente
+                or id_destinatario in destinatarios
+            ):
+                continue
+            destinatarios.add(id_destinatario)
+            id_destinatario_str = str(id_destinatario)
+            if usuarios_online.get(id_destinatario_str):
+                socketio.emit(
+                    "chamada_voz_grupo_encerrada",
+                    {"call_id": call_id, "caller_id": str(id_remetente)},
+                    room=id_destinatario_str,
+                )
+    return {"ok": True}
 
 
 @socketio.on("responder_chamada_voz")
