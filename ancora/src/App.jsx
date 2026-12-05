@@ -60,6 +60,7 @@ function App() {
     autenticarSocket,
     socket, setDados, 
     setNotificacoes , 
+    limparSessaoLocal,
     urlBancoDeDados , 
     ativar , 
     setAtivar,
@@ -261,7 +262,7 @@ function App() {
           }
           console.log("✅ Sessão restaurada:", dados.nome)
         } else if (res.status === 401) {
-          setAtivar("conteiner6")
+          limparSessaoLocal()
           console.log("❌ Sem sessão ativa")
         } else if (!cachedUser?.id) {
           setAtivar("conteiner6")
@@ -278,7 +279,7 @@ function App() {
       }
     }
     checarSessao()
-  }, [publicAdId, setAtivar, setDados, urlBancoDeDados])
+  }, [limparSessaoLocal, publicAdId, setAtivar, setDados, urlBancoDeDados])
 
   const renderizar_conteiner = () => {
     switch(containerAtual) {

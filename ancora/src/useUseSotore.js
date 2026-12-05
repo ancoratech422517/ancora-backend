@@ -945,6 +945,34 @@ export const useUserStore = create(
         }
       },
 
+      limparSessaoLocal: () => {
+        clearAccessToken()
+        const socket = get().socket
+        if (socket) socket.disconnect()
+        get().pararPingSessao()
+
+        set({
+          dadosUsuario: null,
+          socket: null,
+          socketConnecting: false,
+          socketConnectionPromise: null,
+          socketAuthenticatedUserId: null,
+          socketAuthPendingUserId: null,
+          notificacoes: [],
+          amigos: [],
+          menssagens: [],
+          digitandoStatus: {},
+          ChatAtivo: null,
+          ProdutoUsuario: [],
+          TodosProdutos: [],
+          TodosProdutosEstado: "idle",
+          DadosSombra: [],
+          ProdutoUsuarioChat: [],
+          ativar: "conteiner6"
+        })
+        localStorage.removeItem("user-store")
+        localStorage.removeItem("token_sessao")
+      },
       logout: async () => {
         try {
           const resposta = await fetch(`${get().urlBancoDeDados}/Logout`, {
@@ -957,29 +985,7 @@ export const useUserStore = create(
         } catch (err) {
           console.error("Erro logout:", err)
         } finally {
-          clearAccessToken()
-          const s = get().socket
-          if (s) s.disconnect()
-
-          get().pararPingSessao()
-
-          set({
-            dadosUsuario: null,
-            socket: null,
-            notificacoes: [],
-            amigos: [],
-            menssagens: [],
-            digitandoStatus: {},
-            ChatAtivo: null,
-            ProdutoUsuario: [],
-            TodosProdutos: [],
-            TodosProdutosEstado: "idle",
-            DadosSombra: [],
-            ProdutoUsuarioChat: [],
-            ativar: "conteiner6"
-          })
-          localStorage.removeItem("user-store")
-          localStorage.removeItem("token_sessao")
+          get().limparSessaoLocal()
         }
       }
     }),
