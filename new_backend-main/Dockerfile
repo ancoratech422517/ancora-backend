@@ -2,8 +2,8 @@ FROM python:3.12-slim
 
 WORKDIR /app
 
-COPY requirements.txt ./
-COPY vendor/ancorashield ./vendor/ancorashield
+COPY new_backend-main/requirements.txt ./
+COPY new_backend-main/vendor/ancorashield ./vendor/ancorashield
 RUN pip install --no-cache-dir -r requirements.txt
 
 RUN addgroup --system --gid 10001 ancora \
@@ -11,7 +11,7 @@ RUN addgroup --system --gid 10001 ancora \
     && mkdir -p /app/instance \
     && chown ancora:ancora /app/instance
 
-COPY --chown=ancora:ancora . .
+COPY --chown=ancora:ancora new_backend-main/ .
 
 USER ancora:ancora
 
