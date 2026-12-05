@@ -8,7 +8,7 @@ from sqlalchemy import create_engine, inspect
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 
-from models.database import Amigo, Menssagens, Usuario, db
+from models.database import Amigo, Menssagens, Turma_Aula, Usuario, db
 from routes.websocket_enviar_menssagem import enviar_menssagem_na_sala
 from service.chat_message_queue import (
     ChatQueueUnavailable,
@@ -49,12 +49,36 @@ class OfflineChatTests(unittest.TestCase):
                     data_nascimento="1990-01-01",
                     codigo_convite="destinatario",
                 ),
+                Usuario(
+                    nome="Utilizador externo",
+                    telefone="300",
+                    senha_hash="hash",
+                    email="externo@example.test",
+                    data_nascimento="1990-01-01",
+                    codigo_convite="externo",
+                ),
             ])
             db.session.add(Amigo(
                 id_usuario=1,
                 id_amigo=2,
                 nossa_sala="room-1",
             ))
+            db.session.add_all([
+                Turma_Aula(
+                    id_admin_Turma=1,
+                    nome_Turma="Turma de teste",
+                    tipo_usuario_Turma="admin",
+                    id_aluno_Turma="1",
+                    sala_Turma="turma-room",
+                ),
+                Turma_Aula(
+                    id_admin_Turma=1,
+                    nome_Turma="Turma de teste",
+                    tipo_usuario_Turma="aluno",
+                    id_aluno_Turma="2",
+                    sala_Turma="turma-room",
+                ),
+            ])
             db.session.commit()
 
     def tearDown(self):
@@ -158,6 +182,66 @@ class OfflineChatTests(unittest.TestCase):
         with patch("service.chat_message_queue.get_redis", return_value=None):
             with self.assertRaises(ChatQueueUnavailable):
                 enfileirar_mensagem_chat({"client_message_id": "unavailable"})
+
+    def test_group_message_is_broadcast_to_the_turma_room(self):
+        payload = {
+            "client_message_id": "group-client-message-1",
+            "nossa_sala": "turma-room",
+            "id_amigo": 2,
+            "nome_amigo": "Turma de teste",
+            "id_remitente": 2,
+            "nome_remitente": "Destinatário",
+            "menssagem": "Mensagem para a turma",
+        }
+        with self.app.app_context(), \
+             patch(
+                 "routes.websocket_enviar_menssagem.emit"
+             ) as emit_message, \
+             patch(
+                 "routes.websocket_enviar_menssagem.enfileirar_mensagem_chat",
+                 return_value=None,
+             ) as enqueue, \
+             patch(
+                 "routes.websocket_enviar_menssagem.get_user_id_from_cookie",
+                 return_value="2",
+             ):
+            result = enviar_menssagem_na_sala(payload)
+
+        self.assertTrue(result["success"])
+        self.assertTrue(result["queued"])
+        enqueue.assert_called_once()
+        emit_message.assert_called_once()
+        self.assertEqual(emit_message.call_args.kwargs["room"], "turma-room")
+        mensagem_enviada = emit_message.call_args.args[1]
+        self.assertEqual(mensagem_enviada["id_remitente"], 2)
+        self.assertEqual(mensagem_enviada["id_destinatario"], 1)
+        self.assertEqual(mensagem_enviada["nome_destinatario"], "Turma de teste")
+
+    def test_non_member_cannot_send_to_turma_room(self):
+        payload = {
+            "client_message_id": "group-client-message-outsider",
+            "nossa_sala": "turma-room",
+            "id_amigo": 1,
+            "nome_amigo": "Turma de teste",
+            "menssagem": "Mensagem não autorizada",
+        }
+        with self.app.app_context(), \
+             patch(
+                 "routes.websocket_enviar_menssagem.emit"
+             ) as emit_message, \
+             patch(
+                 "routes.websocket_enviar_menssagem.enfileirar_mensagem_chat"
+             ) as enqueue, \
+             patch(
+                 "routes.websocket_enviar_menssagem.get_user_id_from_cookie",
+                 return_value="3",
+             ):
+            result = enviar_menssagem_na_sala(payload)
+
+        self.assertFalse(result["success"])
+        self.assertEqual(result["error"], "Sem acesso a esta conversa")
+        enqueue.assert_not_called()
+        emit_message.assert_not_called()
 
 
 class _FakeRedis:

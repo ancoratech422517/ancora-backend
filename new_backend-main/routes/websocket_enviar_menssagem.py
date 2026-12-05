@@ -7,9 +7,10 @@ from urllib.parse import urlsplit
 from flask import current_app
 from flask_socketio import emit
 
-from models.database import Menssagens, db, Amigo, Usuario
+from models.database import Menssagens, db, Amigo, Turma_Aula, Usuario
 from routes.websocket import socketio
 from routes.websoket_conectUser import get_user_id_from_cookie
+from service.chat_room_access import user_can_access_turma_chat_room
 from service.friend_access import users_are_unblocked_friends
 from service.chat_message_queue import (
     ChatQueueUnavailable,
@@ -35,15 +36,42 @@ def enviar_menssagem_na_sala(data):
         id_usuario=int(authenticated_user_id),
         nossa_sala=nossa_sala,
     ).first()
-    if not amizade:
-        return {"success": False, "error": "Sem acesso a esta conversa"}
-    if not users_are_unblocked_friends(int(authenticated_user_id), int(amizade.id_amigo)):
-        return {"success": False, "error": "Esta conversa está bloqueada"}
 
     usuario = db.session.get(Usuario, int(authenticated_user_id))
-    amigo = db.session.get(Usuario, amizade.id_amigo)
-    if not usuario or not amigo:
-        return {"success": False, "error": "Utilizador da conversa não encontrado"}
+    if not usuario:
+        return {"success": False, "error": "Utilizador da sessão não encontrado"}
+
+    is_group_chat = False
+    if amizade:
+        if not users_are_unblocked_friends(
+            int(authenticated_user_id),
+            int(amizade.id_amigo),
+        ):
+            return {"success": False, "error": "Esta conversa está bloqueada"}
+        destinatario = db.session.get(Usuario, amizade.id_amigo)
+        if not destinatario:
+            return {"success": False, "error": "Utilizador da conversa não encontrado"}
+        id_amigo = destinatario.id
+        nome_amigo = destinatario.nome
+    else:
+        if not user_can_access_turma_chat_room(
+            int(authenticated_user_id),
+            nossa_sala,
+        ):
+            return {"success": False, "error": "Sem acesso a esta conversa"}
+
+        turma = Turma_Aula.query.filter_by(
+            sala_Turma=nossa_sala,
+            tipo_usuario_Turma="admin",
+        ).first()
+        if not turma or not turma.nome_Turma:
+            return {"success": False, "error": "Turma não encontrada"}
+        destinatario = db.session.get(Usuario, int(turma.id_admin_Turma))
+        if not destinatario:
+            return {"success": False, "error": "Administrador da turma não encontrado"}
+        id_amigo = destinatario.id
+        nome_amigo = turma.nome_Turma
+        is_group_chat = True
 
     menssagem = data.get("menssagem")
     if (
@@ -54,8 +82,6 @@ def enviar_menssagem_na_sala(data):
         return {"success": False, "error": "Mensagem vazia ou demasiado grande"}
     id_remitente = usuario.id
     nome_remitente = usuario.nome
-    id_amigo = amigo.id
-    nome_amigo = amigo.nome
     client_message_id = (
         str(data.get("client_message_id") or "").strip()[:80]
         or uuid.uuid4().hex
@@ -184,7 +210,11 @@ def enviar_menssagem_na_sala(data):
         "deliveryState": "pending",
         "pending_persistence": True,
     }
-    emit("receber_menssagem", mensagem_pendente, room=str(id_amigo))
+    emit(
+        "receber_menssagem",
+        mensagem_pendente,
+        room=nossa_sala if is_group_chat else str(id_amigo),
+    )
 
     try:
         mensagem_id = enfileirar_mensagem_chat(dados)
