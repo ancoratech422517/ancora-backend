@@ -13,6 +13,7 @@ export default function MenuConteinerLeft({ ativarConteiner, setDadosUsuario }) 
         setMenssagemLida , 
         setProdutoUsuario , 
         setTodosProdutos , 
+        setTodosProdutosEstado,
         setPedidosProdutos , 
         urlBancoDeDados , 
         setClienteVendedor , 
@@ -22,6 +23,7 @@ export default function MenuConteinerLeft({ ativarConteiner, setDadosUsuario }) 
      } = useUserStore();
     const [jaBuscou, setJaBuscou] = useState(false);
     const amigo = useUserStore((state) => state.amigos);
+    const idUsuario = dadosUsuario?.id;
     // 1. Definimos a função FORA do useEffect para que todos possam usar
     const  buscar_notificacao = useCallback(() => {
         if (!dadosUsuario?.id) return;
@@ -146,17 +148,24 @@ export default function MenuConteinerLeft({ ativarConteiner, setDadosUsuario }) 
     } , [dadosUsuario?.id , setProdutoUsuario])
 
     //buscar todos os produtos da plantaforma
-    const buscar_todos_produtos_da_plantaforma = useCallback(()=>{
-        if(!dadosUsuario?.id) return;
-        fetch(`${urlBancoDeDados}/buscar_todos_produtos/${dadosUsuario?.id}`)
-        .then(res => res.json())
-        .then(dados => {
-            setTodosProdutos(dados)
-        })
-        .catch(erro =>{
-            alert(erro)
-        })
-    } , [dadosUsuario?.id , setTodosProdutos])
+    const buscar_todos_produtos_da_plantaforma = useCallback(async () => {
+        if (!idUsuario) return;
+        setTodosProdutosEstado("loading");
+        try {
+            const resposta = await fetch(`${urlBancoDeDados}/buscar_todos_produtos/${idUsuario}`);
+            if (!resposta.ok) {
+                throw new Error(`Erro HTTP ao buscar produtos: ${resposta.status}`);
+            }
+            const dados = await resposta.json();
+            if (!Array.isArray(dados)) {
+                throw new Error("Resposta inválida ao buscar produtos.");
+            }
+            setTodosProdutos(dados);
+        } catch (erro) {
+            setTodosProdutosEstado("error");
+            console.error("Não foi possível carregar os produtos do marketplace:", erro);
+        }
+    }, [idUsuario, setTodosProdutos, setTodosProdutosEstado, urlBancoDeDados])
 
     const buscar_pedidos_produto = useCallback(()=>{
         if(!dadosUsuario?.id) return;

@@ -4,7 +4,9 @@ import json
 from models.database import Menssagens, Registrar_produto, Amigo
 from routes.websocket import socketio
 from routes.websoket_conectUser import get_user_id_from_cookie
+from service.chat_room_access import user_can_access_turma_chat_room
 from service.friend_access import users_are_unblocked_friends
+from service.chat_history_cache import get_chat_history, set_chat_history
 
 @socketio.on("buscar_menssagens")
 def buscar_menssagens(data):
@@ -18,18 +20,17 @@ def buscar_menssagens(data):
         id_usuario=int(usuario_id),
         nossa_sala=nossa_sala,
     ).first()
-    if not amizade:
+    if not amizade and not user_can_access_turma_chat_room(int(usuario_id), nossa_sala):
         return {"ok": False, "erro": "Sem acesso a esta conversa"}
-    if not users_are_unblocked_friends(int(usuario_id), int(amizade.id_amigo)):
+    if amizade and not users_are_unblocked_friends(int(usuario_id), int(amizade.id_amigo)):
         return {"ok": False, "erro": "Esta conversa está bloqueada"}
 
-    buscar_menssagem_na_sala = Menssagens.query.filter(Menssagens.nossa_sala == nossa_sala).all()
-    lista_menssagem = []
-    dados_users = {
-        "id_remitente": usuario_id,
-        "id_destinatario": amizade.id_amigo,
-    }
-    try:  
+    lista_menssagem = get_chat_history(nossa_sala)
+    if lista_menssagem is None:
+        buscar_menssagem_na_sala = Menssagens.query.filter(
+            Menssagens.nossa_sala == nossa_sala
+        ).order_by(Menssagens.id.asc()).all()
+        lista_menssagem = []
         for menssagem in buscar_menssagem_na_sala:
             conteudo_menssagem = menssagem.menssagem
             if menssagem.file_url:
@@ -66,26 +67,38 @@ def buscar_menssagens(data):
                 conteudo_menssagem = json.dumps(payload_arquivo, ensure_ascii=False)
 
             lista_menssagem.append({
-            "id":menssagem.id,
-            "nossa_sala": menssagem.nossa_sala,
-            "menssagem": conteudo_menssagem,
-            "id_remitente": menssagem.id_remitente,
-            "nome_remitente": menssagem.nome_remitente,
-            "id_destinatario":menssagem.id_destinatario,
-            "nome_destinatario":menssagem.nome_destinatario,
-            "data_envio":menssagem.data_envio,
-            "lida":menssagem.lida , 
-            "tipo":menssagem.tipo or "texto",
-            "file_url":menssagem.file_url,
-            "public_id":menssagem.public_id,
-            "file_name":menssagem.file_name,
-            "mime_type":menssagem.mime_type,
-            "file_size":menssagem.file_size,
-            "reply_to_id":menssagem.reply_to_id,
-            "reply_to_menssagem":menssagem.reply_to_menssagem,
-            "reply_to_nome":menssagem.reply_to_nome,
-            "client_message_id":menssagem.client_message_id
+                "id": menssagem.id,
+                "nossa_sala": menssagem.nossa_sala,
+                "menssagem": conteudo_menssagem,
+                "id_remitente": menssagem.id_remitente,
+                "nome_remitente": menssagem.nome_remitente,
+                "id_destinatario": menssagem.id_destinatario,
+                "nome_destinatario": menssagem.nome_destinatario,
+                "data_envio": menssagem.data_envio,
+                "lida": menssagem.lida,
+                "tipo": menssagem.tipo or "texto",
+                "file_url": menssagem.file_url,
+                "public_id": menssagem.public_id,
+                "file_name": menssagem.file_name,
+                "mime_type": menssagem.mime_type,
+                "file_size": menssagem.file_size,
+                "reply_to_id": menssagem.reply_to_id,
+                "reply_to_menssagem": menssagem.reply_to_menssagem,
+                "reply_to_nome": menssagem.reply_to_nome,
+                "client_message_id": menssagem.client_message_id,
             })
+        set_chat_history(nossa_sala, lista_menssagem)
+
+    dados_users = {
+        "id_remitente": usuario_id,
+        "id_destinatario": amizade.id_amigo,
+    }
+    try:
+        emit("minhas_menssagens", lista_menssagem, to=request.sid)
+        if not amizade:
+            emit("lista_produto_usuario_chat", [], to=request.sid)
+            return {"ok": True}
+
         # buscar os produtos dos participantes da conversa
         get_product_user_destinatario = Registrar_produto.query.filter(
              Registrar_produto.id_usuario == dados_users["id_destinatario"]
@@ -118,7 +131,6 @@ def buscar_menssagens(data):
 
           
 
-        emit("minhas_menssagens", lista_menssagem, to=request.sid)
         emit(
             "lista_produto_usuario_chat",
             lista_produto_usuario_destinatario,

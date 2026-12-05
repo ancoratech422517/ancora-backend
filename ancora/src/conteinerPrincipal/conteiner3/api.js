@@ -178,7 +178,31 @@ export function useList(resource) {
 
 export async function loadDash() {
   const dashboard = await api.dashboard();
-  if (!dashboard?.kpi || !Array.isArray(dashboard.serie)) {
+  const kpiFields = [
+    "saldo",
+    "recebido",
+    "gastos",
+    "dRec",
+    "dGas",
+    "activos",
+    "totalProj",
+    "pendente",
+    "nPend",
+  ];
+  const validKpi = dashboard?.kpi
+    && kpiFields.every((field) => Number.isFinite(dashboard.kpi[field]));
+  const validSeries = Array.isArray(dashboard?.serie)
+    && dashboard.serie.every((item) => item
+      && typeof item.m === "string"
+      && Number.isFinite(item.r)
+      && Number.isFinite(item.d));
+  const chartFields = ["cats", "projEstado", "fatEstado"];
+  const validCharts = chartFields.every((field) => Array.isArray(dashboard?.[field])
+    && dashboard[field].every((item) => item
+      && typeof item.nome === "string"
+      && Number.isFinite(item.valor)));
+
+  if (!validKpi || !validSeries || !validCharts) {
     throw new Error("O backend devolveu dados de dashboard inválidos.");
   }
   return dashboard;

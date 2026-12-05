@@ -3,6 +3,7 @@ from flask_socketio import emit
 from models.database import Menssagens, db, Amigo
 from routes.websocket import socketio
 from routes.websoket_conectUser import get_user_id_from_cookie
+from service.chat_history_cache import invalidate_chat_history
 
 @socketio.on("menssagem_visualizada")
 def menssagem_visualizada (data):
@@ -35,6 +36,7 @@ def menssagem_visualizada (data):
             msg.lida = True
         
         db.session.commit()
+        invalidate_chat_history(nossa_sala)
         emit("responsta_nova_quantidade_de_menssagem", {
             "quantidade_menssagem_nao_lida": 0,
             "id_amigo": id_amigo,

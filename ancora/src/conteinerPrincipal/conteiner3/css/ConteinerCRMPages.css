@@ -66,6 +66,29 @@
 .rentalFriendForm label{min-width:0;flex:1}
 .rentalFriendForm select{width:100%}
 .rentalHint{width:100%;margin:0;color:var(--text-secondary);font-size:13px;text-align:left}
+.crmSkeletonBlock{position:relative;display:block;overflow:hidden;border-radius:8px;background:var(--surface-3,#f1f5f9)}
+.crmSkeletonBlock::after{position:absolute;inset:0;background:linear-gradient(110deg,transparent 20%,color-mix(in srgb,var(--surface,#fff) 78%,transparent) 50%,transparent 80%);content:"";transform:translateX(-100%);animation:crm-card-shimmer 1.35s ease-in-out infinite}
+.crmSkeletonLabel{width:46%;height:12px}
+.crmSkeletonIcon{width:40px;height:40px;border-radius:10px}
+.crmSkeletonValue{width:68%;height:28px}
+.crmSkeletonFoot{width:62%;height:11px}
+.crmSkeletonTitle{width:44%;height:18px;margin-bottom:8px}
+.crmDashboardSkeletonKpi{justify-content:space-between}
+.crmDashboardSkeletonKpi>div{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.crmDashboardSkeleton .ConteinerMenuRightCRMDashboardBoxTop{gap:1%}
+.crmDashboardSkeletonChart{padding:18px}
+.crmDashboardSkeletonPlot{width:100%;height:calc(100% - 34px);min-height:120px}
+.crmDashboardSkeletonCategories{justify-content:flex-start}
+.crmDashboardSkeletonCategory{display:grid;gap:9px}
+.crmDashboardSkeletonBar{width:100%;height:9px}
+.crmDashboardSkeletonEvents{display:flex;flex-direction:column;gap:14px;padding:18px}
+.crmDashboardSkeletonEvent{width:100%;height:35px}
+.crmReportSkeleton .crmCard{height:40vh}
+.crmReportRecordSkeleton{display:grid;gap:12px}
+.crmReportSkeletonLine{width:38%;height:16px}
+.crmReportSkeletonBody{width:88%;height:42px}
+@keyframes crm-card-shimmer{to{transform:translateX(100%)}}
+@media(prefers-reduced-motion:reduce){.crmSkeletonBlock::after{animation:none}}
 @media(max-width:600px){
 	.pgHead{align-items:flex-start;flex-direction:column}
 	.rentalModal{padding:18px}

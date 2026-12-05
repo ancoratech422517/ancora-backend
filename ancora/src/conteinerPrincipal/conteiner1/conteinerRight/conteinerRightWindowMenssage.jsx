@@ -62,6 +62,17 @@ const getMainColorForId = (id) => {
 };
 
 // --- LOGICA DE STATUS ---
+function mensagemAguardaEnvio(mensagem) {
+  if (mensagem.deliveryState === "sent" || mensagem.deliveryState === "failed") {
+    return false;
+  }
+  return Boolean(
+    mensagem.pending
+    || mensagem.deliveryState === "pending"
+    || mensagem.deliveryState === "queued"
+  );
+}
+
 const StatusVisualizacao = ({ lida, statusAmigo, isAudio = false, pending = false }) => {
   const foiLido = lida === true || String(lida).toLowerCase() === "true" || lida === 1;
   const amigoEstaOnline = statusAmigo === "online";
@@ -70,25 +81,7 @@ const StatusVisualizacao = ({ lida, statusAmigo, isAudio = false, pending = fals
   const corCinza = isAudio ? "var(--media-player-muted)" : "var(--text-muted)";
 
   if (pending) {
-    return (
-      <div
-        title="A aguardar ligação para enviar"
-        aria-label="Mensagem pendente de envio"
-        style={{ display: "flex", alignItems: "center", marginLeft: "5px" }}
-      >
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 16 16"
-          fill="none"
-          aria-hidden="true"
-          style={{ color: "var(--text-muted)" }}
-        >
-          <circle cx="8" cy="8" r="6.25" stroke="currentColor" strokeWidth="1.5" />
-          <path d="M8 4.5V8l2.25 1.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-        </svg>
-      </div>
-    );
+    return null;
   }
 
   if (foiLido) {
@@ -788,6 +781,7 @@ export default function ConteinerRightWindowMenssage() {
     assistantIsSpeaking,
     assistantVoicePulse,
     assistantVoiceStyle,
+    assistantCommandStatus,
   } = useUserStore();
   
   const scrollRef = useRef(null);
@@ -882,7 +876,12 @@ export default function ConteinerRightWindowMenssage() {
         setMenssagem(data); 
         tocarSomRecebido(); 
       }
-      if (data.client_message_id) {
+      if (data.client_message_id && !data.pending_persistence) {
+        useUserStore.getState().confirmarMenssagemPendente(
+          data.client_message_id,
+          data.id,
+          data
+        );
         void confirmQueuedChatMessage(data).catch((error) =>
           console.error("Não foi possível confirmar a mensagem sincronizada:", error)
         );
@@ -932,7 +931,7 @@ export default function ConteinerRightWindowMenssage() {
 
   useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-  }, [menssagens, amigoEstaDigitando]);
+  }, [menssagens, amigoEstaDigitando, assistantCommandStatus]);
 
   const gerarGradienteElegante = (id) => {
     const coresBase = [
@@ -1316,7 +1315,7 @@ if (isAudio) {
             lida={msg.lida} 
             statusAmigo={statusAmigoAtual} 
             isAudio={true} 
-            pending={msg.pending || msg.deliveryState === "pending"}
+            pending={mensagemAguardaEnvio(msg)}
           />
         </div>
       } 
@@ -1368,7 +1367,7 @@ if (isAudio) {
                       <StatusVisualizacao
                         lida={msg.lida}
                         statusAmigo={statusAmigoAtual}
-                        pending={msg.pending || msg.deliveryState === "pending"}
+                        pending={mensagemAguardaEnvio(msg)}
                       />
                     )}
                   </div>
@@ -1399,6 +1398,23 @@ if (isAudio) {
               />
             );
           })}
+
+          {isAssistantChat && assistantCommandStatus === "working" && (
+            <div style={{ alignSelf: "flex-start", margin: "10px 0" }}>
+              <ConteinerRightDadosWindowMenssageEle
+                texto={
+                  <span role="status" aria-label={`${ASSISTANT_CHAT_NAME} está a escrever`}>
+                    <Loading2 />
+                  </span>
+                }
+                nome={ASSISTANT_CHAT_NAME}
+                fundo="var(--chat-message-other-bg)"
+                hora=""
+                foto_amigo={AssistantLogo}
+                isAssistant
+              />
+            </div>
+          )}
 
           {amigoEstaDigitando && (
             <div style={{ alignSelf: 'flex-start', margin: '10px 0' }}>

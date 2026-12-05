@@ -1356,6 +1356,10 @@ def execute_assistant_action(
             result=result,
         ))
         db.session.commit()
+        if action_type == "mensagem":
+            from service.chat_history_cache import invalidate_chat_history
+
+            invalidate_chat_history(result["room"])
         if action_type == "produto":
             try:
                 from routes.websocket import socketio

@@ -19,4 +19,5 @@ cryptography
 PyJWT
 livekit-api
 packaging
+redis>=5.0,<7
 psycopg[binary]

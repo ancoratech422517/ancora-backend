@@ -9,8 +9,9 @@ import { Imagem_em_tempo_real } from "./js/imagem_tempo_real";
 import { getInitialTheme, saveTheme } from "../../utils/theme";
 import { ClicarButtom } from "../components/conteinerComponentsJs/buttonAction";
 import Orders from "../components/conteinerSvg/orders";
-export default function Conteiner5WindowConteinerLeft () {
+export default function Conteiner5WindowConteinerLeft ({ ativarConteiner }) {
         const {setMostrarContRightWindow5 , dadosUsuario , urlBancoDeDados, logout, setAtivar} = useUserStore()
+        const navegar = ativarConteiner || setAtivar
         const [estadoFoto , setEstadoFoto] = useState("texto")
         const [valorFoto , setValorFoto] = useState("CA")
         const [darkMode, setDarkMode] = useState(() => getInitialTheme() === "dark")
@@ -128,7 +129,7 @@ export default function Conteiner5WindowConteinerLeft () {
                 <button
                     type="button"
                     className="btn3 Conteiner5WindowConteinerLeftCRM Conteiner5WindowConteinerLeftAcademy"
-                    onClick={() => setAtivar("academy")}
+                    onClick={() => navegar("academy")}
                     aria-label="Abrir Âncora Academy"
                 >
                     <span className="Conteiner5WindowConteinerLeftCRMIcon">
@@ -147,7 +148,7 @@ export default function Conteiner5WindowConteinerLeft () {
                 <button
                     type="button"
                     className="btn3 Conteiner5WindowConteinerLeftCRM"
-                    onClick={(event) => void ClicarButtom(event, setAtivar, "conteiner3")}
+                    onClick={(event) => void ClicarButtom(event, navegar, "conteiner3")}
                     aria-label="Abrir CRM"
                 >
                     <span className="Conteiner5WindowConteinerLeftCRMIcon">

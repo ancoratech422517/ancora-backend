@@ -43,6 +43,8 @@ type Product = {
 type CartLine = Product & { quantity: number };
 type HomeProps = {
   products?: Product[];
+  productsLoading?: boolean;
+  productsError?: string;
   currency?: string;
   heroImage?: string;
   location?: string;
@@ -156,6 +158,8 @@ function Rating({ value, reviews }: { value: number; reviews: number }) {
 
 export default function Home({
   products = demoProducts,
+  productsLoading = false,
+  productsError = "",
   currency = "EUR",
   heroImage,
   location = "Portugal",
@@ -318,7 +322,7 @@ export default function Home({
 
         <section className="catalog-section" id="catalogo">
           <div className="container">
-            <div className="catalog-head"><div><span className="eyebrow">03 · A selecção</span><h2>O que nos está<br /><em>a inspirar agora.</em></h2></div><span className="catalog-note">{filteredProducts.length} de {products.length} produtos</span></div>
+            <div className="catalog-head"><div><span className="eyebrow">03 · A selecção</span><h2>O que nos está<br /><em>a inspirar agora.</em></h2></div><span className="catalog-note">{productsLoading && !products.length ? "A carregar produtos…" : `${filteredProducts.length} de ${products.length} produtos`}</span></div>
             <div className="catalog-toolbar">
               <div className="filter-tabs">{categories.map((category) => <button key={category.label} className={!courseOnly && activeCategory === category.label ? "active" : ""} onClick={() => { setCourseOnly(false); setActiveCategory(category.label); }}>{category.label}</button>)}</div>
               <div className="toolbar-controls">
@@ -326,7 +330,17 @@ export default function Home({
                 <label className="sort-select"><span>Ordenar:</span><select value={sort} onChange={(event) => setSort(event.target.value)}><option>Destaques</option><option>Mais populares</option><option>Preço mais baixo</option><option>Preço mais alto</option></select><ChevronDown size={15} /></label>
               </div>
             </div>
-            {filteredProducts.length ? <div className="product-grid">{filteredProducts.map((product) => <article className="product-card" key={product.id}>
+            {productsLoading && !products.length ? <div className="product-grid product-grid-skeleton" role="status" aria-label="A carregar produtos">
+              {Array.from({ length: 6 }, (_, index) => <article className="product-card product-card-skeleton" key={`product-skeleton-${index}`} aria-hidden="true">
+                <div className="product-skeleton-image"><span className="product-skeleton-block" /></div>
+                <div className="product-skeleton-copy">
+                  <span className="product-skeleton-block product-skeleton-category" />
+                  <span className="product-skeleton-block product-skeleton-title" />
+                  <span className="product-skeleton-block product-skeleton-price" />
+                  <span className="product-skeleton-block product-skeleton-description" />
+                </div>
+              </article>)}
+            </div> : filteredProducts.length ? <div className="product-grid">{filteredProducts.map((product) => <article className="product-card" key={product.id}>
               <div className={`product-image ${product.tone}`}>
                 <img src={product.image} alt={product.name} />
                 {onSelectProduct && <button className="product-open" aria-label={`Ver detalhes de ${product.name}`} onClick={() => onSelectProduct(product)} />}
@@ -338,7 +352,7 @@ export default function Home({
               </div>
               <div className="product-info"><div><span className="product-category">{product.category}</span><h3>{onSelectProduct ? <button className="product-title" onClick={() => onSelectProduct(product)}>{product.name}</button> : product.name}</h3></div><strong>{formatPrice(product.price, currency)}</strong></div>
               <div className="product-bottom">{product.likes !== undefined ? <span className="rating"><Heart size={13} fill="currentColor" /> {product.likes} favoritos</span> : <Rating value={product.rating ?? 0} reviews={product.reviews ?? 0} />}<span>{product.description}</span></div>
-            </article>)}</div> : <div className="empty-state"><Search size={24} /><h3>{courseOnly ? "Ainda não há cursos publicados." : "Não encontrámos esse caminho."}</h3><p>{courseOnly ? "Volta mais tarde para descobrir os cursos da comunidade." : "Tenta outra palavra ou abre a selecção completa."}</p><button className="button button-dark" onClick={() => { setSearch(""); setPriceMax(maxAvailablePrice); setCourseOnly(false); setActiveCategory("Todos"); }}>Limpar filtros</button></div>}
+            </article>)}</div> : productsError && !products.length ? <div className="empty-state" role="alert"><Search size={24} /><h3>Não foi possível carregar os produtos.</h3><p>{productsError}</p></div> : <div className="empty-state"><Search size={24} /><h3>{courseOnly ? "Ainda não há cursos publicados." : "Não encontrámos esse caminho."}</h3><p>{courseOnly ? "Volta mais tarde para descobrir os cursos da comunidade." : "Tenta outra palavra ou abre a selecção completa."}</p><button className="button button-dark" onClick={() => { setSearch(""); setPriceMax(maxAvailablePrice); setCourseOnly(false); setActiveCategory("Todos"); }}>Limpar filtros</button></div>}
             <div className="catalog-footer"><span>{courseOnly ? `${filteredProducts.length} cursos disponíveis` : `${products.length} produtos disponíveis`}</span><button className="text-link" onClick={() => { setCourseOnly(false); setActiveCategory("Todos"); setPriceMax(maxAvailablePrice); setSort("Destaques"); }}>Ver todos os produtos <ArrowRight size={15} /></button></div>
           </div>
         </section>

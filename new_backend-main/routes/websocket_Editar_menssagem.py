@@ -2,6 +2,7 @@ from models.database import Menssagens, db, Amigo
 from routes.websocket import socketio
 from routes.websoket_conectUser import get_user_id_from_cookie
 from service.friend_access import users_are_unblocked_friends
+from service.chat_history_cache import invalidate_chat_history
 
 
 @socketio.on("editar_menssagem")
@@ -52,6 +53,7 @@ def Editar_menssagem(data):
         db.session.rollback()
         return {"success": False, "error": "Não foi possível guardar a mensagem"}
 
+    invalidate_chat_history(sala_menssagem)
     socketio.emit(
         "editar_menssagem_array",
         {

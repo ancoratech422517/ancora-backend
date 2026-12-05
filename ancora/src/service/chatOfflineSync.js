@@ -145,6 +145,11 @@ export async function syncQueuedChatMessages() {
     const entries = await getOutboxEntries(dadosUsuario.id);
     for (const entry of entries) {
       if (!["chat-message", "chat-delete-message", "socket-event"].includes(entry.type) || entry.status === "failed") continue;
+      if (entry.status === "queued") {
+        if (Date.now() - (entry.queuedAt || 0) < 60000) continue;
+        await updateOutboxEntry(entry.id, { status: "pending" });
+        entry.status = "pending";
+      }
       if (entry.status === "sending") {
         if (entry.leaseUntil > Date.now()) continue;
         await updateOutboxEntry(entry.id, { status: "pending" });
@@ -206,7 +211,28 @@ export async function syncQueuedChatMessages() {
           });
         });
 
-        if (result?.success && entry.type === "chat-message") {
+        if (result?.success && entry.type === "chat-message" && result.queued) {
+          await updateOutboxEntry(entry.id, {
+            status: "queued",
+            queuedAt: Date.now(),
+          });
+          const currentMessage = useUserStore.getState().menssagens.find(
+            (message) => String(message.client_message_id) === String(entry.id)
+          );
+          if (currentMessage?.pending === false) continue;
+          useUserStore.getState().confirmarMenssagemPendente(
+            entry.id,
+            result.mensagem_id,
+            { pending: true, deliveryState: "queued" }
+          );
+          useUserStore.getState().atualizarUltimaMensagemChat(
+            payload.nossa_sala,
+            payload.menssagem,
+            messageTime(),
+            payload.id_remitente,
+            false
+          );
+        } else if (result?.success && entry.type === "chat-message") {
           const confirmedMessage = {
             ...payload,
             id: result.mensagem_id,
@@ -275,19 +301,36 @@ export function startChatOutboxSync() {
   if (listenersStarted || typeof window === "undefined") return;
   listenersStarted = true;
   const sync = () => void syncQueuedChatMessages();
+  const confirmarPersistida = (message) => {
+    useUserStore.getState().confirmarMenssagemPendente(
+      message.client_message_id,
+      message.id,
+      message
+    );
+    void confirmQueuedChatMessage(message).catch((error) =>
+      console.error("Não foi possível confirmar a mensagem persistida:", error)
+    );
+  };
   window.addEventListener("online", sync);
   window.setInterval(sync, 10000);
   let activeSocket;
   let onConnect;
+  const bindSocket = (socket) => {
+    if (activeSocket === socket) return;
+    if (activeSocket && onConnect) activeSocket.off("connect", onConnect);
+    if (activeSocket) activeSocket.off("mensagem_persistida", confirmarPersistida);
+    activeSocket = socket;
+    onConnect = sync;
+    activeSocket?.on("connect", onConnect);
+    activeSocket?.on("mensagem_persistida", confirmarPersistida);
+  };
   useUserStore.subscribe((state, previousState) => {
     if (state.socket !== previousState.socket) {
-      if (activeSocket && onConnect) activeSocket.off("connect", onConnect);
-      activeSocket = state.socket;
-      onConnect = sync;
-      activeSocket?.on("connect", onConnect);
+      bindSocket(state.socket);
       sync();
     }
     if (state.dadosUsuario?.id !== previousState.dadosUsuario?.id) sync();
   });
+  bindSocket(useUserStore.getState().socket);
   sync();
 }

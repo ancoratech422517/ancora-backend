@@ -4,6 +4,7 @@ from routes.websocket import socketio
 from models.database import Menssagens, db, Amigo
 from routes.websoket_conectUser import get_user_id_from_cookie
 from service.friend_access import users_are_unblocked_friends
+from service.chat_history_cache import invalidate_chat_history
 
 @socketio.on("Eliminar_menssagem")
 def Eliminar_menssagem (data):
@@ -42,6 +43,7 @@ def Eliminar_menssagem (data):
         current_app.logger.exception("Falha ao apagar mensagem: %s", error)
         return {"success": False, "error": "Não foi possível apagar a mensagem"}
 
+    invalidate_chat_history(sala_menssagem)
     emit(
         "elimiar_menssagem_array",
         {"id_menssagem": message_id, "sala_menssagem": sala_menssagem},

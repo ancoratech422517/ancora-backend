@@ -11,6 +11,41 @@ const url = (
     : "https://ancora-backend-09zc.onrender.com"
 ).replace(/\/+$/, "")
 
+function aguardarSocketConectado(socket) {
+  if (socket.connected) return Promise.resolve(socket)
+
+  return new Promise((resolve, reject) => {
+    let timeoutId
+    let ultimoErro
+    const manager = socket.io
+    const limparListeners = () => {
+      clearTimeout(timeoutId)
+      socket.off("connect", aoConectar)
+      socket.off("connect_error", aoFalhar)
+      manager.off("reconnect_failed", aoFalharReconexao)
+    }
+    const aoConectar = () => {
+      limparListeners()
+      resolve(socket)
+    }
+    const aoFalhar = (erro) => {
+      ultimoErro = erro
+    }
+    const aoFalharReconexao = () => {
+      limparListeners()
+      reject(ultimoErro || new Error("Não foi possível conectar ao chat."))
+    }
+
+    socket.once("connect", aoConectar)
+    socket.on("connect_error", aoFalhar)
+    manager.once("reconnect_failed", aoFalharReconexao)
+    timeoutId = setTimeout(() => {
+      limparListeners()
+      reject(new Error("Tempo limite ao conectar ao chat."))
+    }, 90000)
+  })
+}
+
 function messageKey(message) {
   if (message.client_message_id) return `client:${message.client_message_id}`
   if (message.id != null) return `id:${message.id}`
@@ -85,6 +120,7 @@ export const useUserStore = create(
       IdMenssagem: [],
       ProdutoUsuario: [],
       TodosProdutos: [],
+      TodosProdutosEstado: "idle",
       DadosSombra: [],
       ProdutoUsuarioChat: [],
       MostrarChat: false,
@@ -295,7 +331,11 @@ export const useUserStore = create(
           : "idle",
       }),
       setProdutoUsuario: (produto) => set({ ProdutoUsuario: Array.isArray(produto) ? produto : [] }),
-      setTodosProdutos: (todos) => set({ TodosProdutos: todos }),
+      setTodosProdutos: (todos) => set({
+        TodosProdutos: Array.isArray(todos) ? todos : [],
+        TodosProdutosEstado: "success",
+      }),
+      setTodosProdutosEstado: (estado) => set({ TodosProdutosEstado: estado }),
       setDadosSombra: (sombra) => set({ DadosSombra: sombra }),
       setMenssagem: (msg) => set((state) => {
         if (
@@ -343,16 +383,28 @@ export const useUserStore = create(
         const menssagens = state.menssagens.map((menssagem) =>
           String(menssagem.client_message_id) === String(clientMessageId)
             ? (() => {
-              const falhou = mensagemAtualizada.deliveryState === "failed"
-              if (menssagem.blobUrl && !falhou) URL.revokeObjectURL(menssagem.blobUrl)
-                return {
-                  ...menssagem,
-                  ...mensagemAtualizada,
-                  id: mensagemId,
-                blobUrl: falhou ? menssagem.blobUrl : undefined,
-                pending: !falhou,
-                deliveryState: mensagemAtualizada.deliveryState || "sent",
-                }
+              const deliveryState = mensagemAtualizada.deliveryState
+              const falhou = deliveryState === "failed"
+              const idProvisorio = (
+                typeof mensagemId === "string"
+                && mensagemId.startsWith("pending:")
+              )
+              const pending = falhou || deliveryState === "sent"
+                ? false
+                : typeof mensagemAtualizada.pending === "boolean"
+                  ? mensagemAtualizada.pending
+                  : deliveryState === "pending"
+                    || deliveryState === "queued"
+                    || (!deliveryState && idProvisorio)
+              if (menssagem.blobUrl && !pending) URL.revokeObjectURL(menssagem.blobUrl)
+              return {
+                ...menssagem,
+                ...mensagemAtualizada,
+                id: mensagemId,
+                blobUrl: pending ? menssagem.blobUrl : undefined,
+                pending,
+                deliveryState: deliveryState || (pending ? "pending" : "sent"),
+              }
               })()
             : menssagem
         )
@@ -437,6 +489,7 @@ export const useUserStore = create(
         ChatAtivo: null,
         ProdutoUsuario: [],
         TodosProdutos: [],
+        TodosProdutosEstado: "idle",
         DadosSombra: [],
         ProdutoUsuarioChat: []
       }),
@@ -563,10 +616,16 @@ export const useUserStore = create(
         if (currentSocket?.connected) return currentSocket
         if (get().socketConnecting) return get().socketConnectionPromise
         if (currentSocket) {
-          if (currentSocket.disconnected) {
+          const connectionPromise = aguardarSocketConectado(currentSocket)
+          set({ socketConnecting: true, socketConnectionPromise: connectionPromise })
+          if (!currentSocket.connected) {
             currentSocket.connect()
           }
-          return currentSocket
+          try {
+            return await connectionPromise
+          } finally {
+            set({ socketConnecting: false, socketConnectionPromise: null })
+          }
         }
 
         const connectionPromise = (async () => {
@@ -594,10 +653,17 @@ export const useUserStore = create(
               timeout: 20000,
             })
 
+            set({ socket: novoSocket })
+            const socketReady = aguardarSocketConectado(novoSocket)
+
             novoSocket.on("connect", () => {
               console.log("✅ Socket conectado. ID:", novoSocket.id)
               set({ socket: novoSocket })
               get().autenticarSocket()
+              const chatAtivo = get().ChatAtivo
+              if (chatAtivo?.nossa_sala) {
+                novoSocket.emit("Entrar_na_sala", chatAtivo)
+              }
             })
 
             novoSocket.on("disconnect", (reason) => {
@@ -828,10 +894,9 @@ export const useUserStore = create(
               get().setMenssagensAntigas(data)
             })
 
-            return novoSocket
+            return await socketReady
           } catch (err) {
             console.error("❌ Erro ao conectar socket - sessão expirada:", err)
-            set({ socket: null })
             throw err
           }
         })()
@@ -906,6 +971,7 @@ export const useUserStore = create(
             ChatAtivo: null,
             ProdutoUsuario: [],
             TodosProdutos: [],
+            TodosProdutosEstado: "idle",
             DadosSombra: [],
             ProdutoUsuarioChat: [],
             ativar: "conteiner6"

@@ -5,6 +5,57 @@ import { api, loadDash, ymd } from "./api";
 import { AreaChart, BarChart, Donut, kz } from "./Charts";
 
 const C = "ConteinerMenuRightCRMDashboard";
+
+function DashboardSkeleton() {
+    return (
+        <div className={C + " crmDashboardSkeleton"} role="status" aria-label="A carregar dados do CRM">
+            <div className={C + "BoxTop"} aria-hidden="true">
+                {Array.from({ length: 5 }, (_, index) => (
+                    <div className={C + "BoxTopCaxa crmDashboardSkeletonKpi"} key={index}>
+                        <div>
+                            <span className="crmSkeletonBlock crmSkeletonLabel" />
+                            <span className="crmSkeletonBlock crmSkeletonIcon" />
+                        </div>
+                        <span className="crmSkeletonBlock crmSkeletonValue" />
+                        <span className="crmSkeletonBlock crmSkeletonFoot" />
+                    </div>
+                ))}
+            </div>
+            <div className={C + "BoxCenter"} aria-hidden="true">
+                <div className={C + "BoxCenterBox1 chartBox crmDashboardSkeletonChart"}>
+                    <span className="crmSkeletonBlock crmSkeletonTitle" />
+                    <span className="crmSkeletonBlock crmDashboardSkeletonPlot" />
+                </div>
+                <div className={C + "BoxCenterBox2 crmDashboardSkeletonCategories"}>
+                    <span className="crmSkeletonBlock crmSkeletonTitle" />
+                    {Array.from({ length: 3 }, (_, index) => (
+                        <div className="crmDashboardSkeletonCategory" key={index}>
+                            <span className="crmSkeletonBlock crmSkeletonFoot" />
+                            <span className="crmSkeletonBlock crmDashboardSkeletonBar" />
+                        </div>
+                    ))}
+                </div>
+            </div>
+            <div className={C + "BoxBottom"} aria-hidden="true">
+                <div className={C + "BoxBottomBoxLeft"}>
+                    {[0, 1].map((index) => (
+                        <div className={C + "BoxBottomBoxLeftBox1 chartBox crmDashboardSkeletonChart"} key={index}>
+                            <span className="crmSkeletonBlock crmSkeletonTitle" />
+                            <span className="crmSkeletonBlock crmDashboardSkeletonPlot" />
+                        </div>
+                    ))}
+                </div>
+                <div className={C + "BoxBottomRight crmDashboardSkeletonEvents"}>
+                    <span className="crmSkeletonBlock crmSkeletonTitle" />
+                    {Array.from({ length: 3 }, (_, index) => (
+                        <span className="crmSkeletonBlock crmDashboardSkeletonEvent" key={index} />
+                    ))}
+                </div>
+            </div>
+        </div>
+    );
+}
+
 export default function ConteinerMenuRightCRMDashboard() {
     const [d, setD] = useState(null), [ev, setEv] = useState([]), [error, setError] = useState(""), [attempt, setAttempt] = useState(0);
     useEffect(() => {
@@ -22,7 +73,7 @@ export default function ConteinerMenuRightCRMDashboard() {
         return () => { active = false; };
     }, [attempt]);
     if (error && !d) return <div className={C}><p className="crmErr" role="alert">{error}</p><button className="crmBtn" onClick={() => { setError(""); setAttempt(value => value + 1); }}>Tentar novamente</button></div>;
-    if (!d) return <div className={C}>A carregar…</div>;
+    if (!d) return <DashboardSkeleton />;
     const { kpi: k, serie, cats, projEstado, fatEstado } = d, total = cats.reduce((s, x) => s + x.valor, 0) || 1;
     const sg = n => (n >= 0 ? "+" : "") + n + "% este mes";
     const KPI = [

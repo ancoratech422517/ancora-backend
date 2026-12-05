@@ -5,7 +5,6 @@ import Logo from "../../assets/IMGPERFIL.png"
 import { Login } from "./js/Conteiner6WindowBoxLogin";
 import { SwitchTab } from "./js/Conteiner6WindowBoxLogin";
 import { Registro } from "./js/Conteiner6WindowBoxRegistro";
-import Loading3 from "../components/conteinerComponentesJsx/loading3";
 import Erro from "../components/conteinerSvg/erro";
 export default function Conteiner6WindowBoxLogin ({ ativarConteiner }) {
     const setDados = useUserStore((state)=> state.setDados)
@@ -14,6 +13,7 @@ export default function Conteiner6WindowBoxLogin ({ ativarConteiner }) {
     const [carregando, setCarregando] = useState(false)
     const [erro , setErro] = useState("False")
     const [erroCadastro, setErroCadastro] = useState("")
+    const [estadoLoading, setEstadoLoading] = useState("False")
     useEffect(() => {
         if (codigoConviteInicial) SwitchTab("register")
     }, [codigoConviteInicial])
@@ -27,31 +27,22 @@ export default function Conteiner6WindowBoxLogin ({ ativarConteiner }) {
         event.preventDefault()
         if (carregando) return
         setCarregando(true)
-        await Login(ativarConteiner, setDados , setEstadoLoading , setErro)
-        setCarregando(false)
+        try {
+            await Login(ativarConteiner, setDados, setErro)
+        } finally {
+            setCarregando(false)
+        }
     }
 
-    const [estadoLoading , setEstadoLoading] = useState("False")
     const handleRegister = (event) => {
         event.preventDefault()
         if (estadoLoading === "True") return
         Registro(setEstadoLoading, setErroCadastro)
     }
-    const condicaoEstadoLoading = ()=>{
-        switch(estadoLoading){
-            case "True":
-                return (
-                    <div className="LoadingFormAtivo">
-                        <Loading3 />
-                    </div>
-                )
-        }
-    }
     
     return (
 
                 <div className="container_form">
-                    {condicaoEstadoLoading()}
                     {condicaoErro()}
                     <div className="Conteiner_form_Icone_ancora">
                         <img src={Logo} alt="" />

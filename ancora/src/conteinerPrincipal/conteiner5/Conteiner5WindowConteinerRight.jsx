@@ -4,8 +4,9 @@ import Conteiner5WindowConteinerGeral from "./Conteiner5WindowConteinerRightGera
 import Conteiner5WindowConteinerGrupo from "./Conteiner5WindowConteinerGrupo";
 import Conteiner5WindowConteinerTrafego from "./conteiner5WindowConteinerTrafego";
 import Erro from "../components/conteinerSvg/erro";
-export default function Conteiner5WindowConteinerRight () {
+export default function Conteiner5WindowConteinerRight ({ ativarConteiner }) {
     const {setAtivarCont , setAtivar , AtivarCont , setMostrarContRightWindow5} = useUserStore()
+    const navegar = ativarConteiner || setAtivar
     
     const ativar_conteiner = ()=>{
         switch(AtivarCont){
@@ -25,7 +26,7 @@ export default function Conteiner5WindowConteinerRight () {
                     <li onClick={()=> setAtivarCont("geral")}>Geral</li>
                     <li onClick={()=> setAtivarCont("Grupo")}>Criar Grupo</li>
                     <li onClick={()=> setAtivarCont("Trafego")}>Tráfego</li>
-                    <li onClick={() => setAtivar("wallet")}>Carteira</li>
+                    <li onClick={() => navegar("wallet")}>Carteira</li>
                 </div>
                 
             </div>

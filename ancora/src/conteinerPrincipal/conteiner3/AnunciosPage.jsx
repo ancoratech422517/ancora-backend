@@ -539,7 +539,22 @@ export default function AnunciosPage() {
             </button>
           </p>
         )}
-        {metricsLoading && <p>A carregar métricas…</p>}
+        {metricsLoading && (
+          <>
+            <div className="adsKpis adsKpisSkeleton" role="status" aria-label="A carregar métricas dos anúncios">
+              {Array.from({ length: 5 }, (_, index) => (
+                <article key={index} aria-hidden="true">
+                  <span className="crmSkeletonBlock adsSkeletonMetricLabel" />
+                  <strong className="crmSkeletonBlock adsSkeletonMetricValue" />
+                </article>
+              ))}
+            </div>
+            <div className="crmCard adsChartCard adsChartSkeleton" aria-hidden="true">
+              <span className="crmSkeletonBlock crmSkeletonTitle" />
+              <span className="crmSkeletonBlock adsSkeletonChart" />
+            </div>
+          </>
+        )}
         {metrics && (
           <>
             <div className="adsKpis">
@@ -576,48 +591,69 @@ export default function AnunciosPage() {
           </p>
         )}
         {copyStatus && <p className="adsHint" role="status">{copyStatus}</p>}
-        {load && <p>A carregar anúncios…</p>}
         {!load && !rows.length && !adsError && (
           <div className="crmCard adsEmpty">Ainda não criou nenhum anúncio.</div>
         )}
-        <div className="adsGrid">
-          {rows.map((ad) => {
-            const adImage = getImageUrl(ad.img, backend);
-            const link = api.publicAdShareUrl(ad.id);
-            const adMetrics = metricsByAd.get(String(ad.id));
-            return (
-              <article className="adsSavedCard" key={ad.id}>
-                <a className="adsSavedImage" href={link} target="_blank" rel="noreferrer" aria-label={`Abrir anúncio ${ad.title}`}>
-                  <img src={adImage} alt={ad.title} />
-                  <div className="adsImageShade" />
-                  <div className="adsBadges">
-                    <span>{ad.categoria}</span>
-                    <strong>{ad.badge}</strong>
-                  </div>
-                </a>
+        {load ? (
+          <div className="adsGrid adsGridSkeleton" role="status" aria-label="A carregar anúncios">
+            {Array.from({ length: 3 }, (_, index) => (
+              <article className="adsSavedCard adsSavedCardSkeleton" key={index} aria-hidden="true">
+                <span className="adsSavedImage crmSkeletonBlock" />
                 <div className="adsSavedContent">
-                  <h4>{ad.title}</h4>
-                  <p>{ad.descCurta}</p>
-                  <div className="adsCardMetrics" aria-label="Métricas do anúncio">
-                    <span><strong>{adMetrics?.visualizacoes || 0}</strong> visualizações</span>
-                    <span><strong>{adMetrics?.visitantes_unicos || 0}</strong> visitantes únicos</span>
-                    <span><strong>{adMetrics?.cliques || 0}</strong> cliques</span>
-                    <span><strong>{adMetrics?.leads || 0}</strong> leads</span>
-                    <span><strong>{adMetrics?.taxa_conversao || 0}%</strong> conversão</span>
+                  <span className="crmSkeletonBlock adsSkeletonTitle" />
+                  <span className="crmSkeletonBlock adsSkeletonDescription" />
+                  <div className="adsCardMetrics">
+                    <span className="crmSkeletonBlock adsSkeletonMetric" />
+                    <span className="crmSkeletonBlock adsSkeletonMetric" />
                   </div>
                   <div className="adsSavedFooter">
-                    <strong>{ad.preco}</strong>
-                    <div className="adsActions">
-                      <button type="button" aria-label="Copiar link do anúncio" title="Copiar link" onClick={() => void copyLink(link)}>↗</button>
-                      <button type="button" aria-label="Editar anúncio" title="Editar" onClick={() => editAdvertisement(ad)}><Ico n="edit" /></button>
-                      <button type="button" aria-label="Eliminar anúncio" title="Eliminar" onClick={() => void deleteAdvertisement(ad)}><Ico n="trash" /></button>
-                    </div>
+                    <span className="crmSkeletonBlock adsSkeletonPrice" />
+                    <span className="crmSkeletonBlock adsSkeletonActions" />
                   </div>
                 </div>
               </article>
-            );
-          })}
-        </div>
+            ))}
+          </div>
+        ) : (
+          <div className="adsGrid">
+            {rows.map((ad) => {
+              const adImage = getImageUrl(ad.img, backend);
+              const link = api.publicAdShareUrl(ad.id);
+              const adMetrics = metricsByAd.get(String(ad.id));
+              return (
+                <article className="adsSavedCard" key={ad.id}>
+                  <a className="adsSavedImage" href={link} target="_blank" rel="noreferrer" aria-label={`Abrir anúncio ${ad.title}`}>
+                    <img src={adImage} alt={ad.title} />
+                    <div className="adsImageShade" />
+                    <div className="adsBadges">
+                      <span>{ad.categoria}</span>
+                      <strong>{ad.badge}</strong>
+                    </div>
+                  </a>
+                  <div className="adsSavedContent">
+                    <h4>{ad.title}</h4>
+                    <p>{ad.descCurta}</p>
+                    <div className="adsCardMetrics" aria-label="Métricas do anúncio">
+                      <span><strong>{adMetrics?.visualizacoes || 0}</strong> visualizações</span>
+                      <span><strong>{adMetrics?.visitantes_unicos || 0}</strong> visitantes únicos</span>
+                      <span><strong>{adMetrics?.cliques || 0}</strong> cliques</span>
+                      <span><strong>{adMetrics?.leads || 0}</strong> leads</span>
+                      <span><strong>{adMetrics?.taxa_conversao || 0}%</strong> conversão</span>
+                    </div>
+                    <div className="adsSavedFooter">
+                      <strong>{ad.preco}</strong>
+                      <div className="adsActions">
+                        <button type="button" aria-label="Copiar link do anúncio" title="Copiar link" onClick={() => void copyLink(link)}>↗</button>
+                        <button type="button" aria-label="Editar anúncio" title="Editar" onClick={() => editAdvertisement(ad)}><Ico n="edit" /></button>
+                        <button type="button" aria-label="Eliminar anúncio" title="Eliminar" onClick={() => void deleteAdvertisement(ad)}><Ico n="trash" /></button>
+                      </div>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
       </section>
     </div>
   );

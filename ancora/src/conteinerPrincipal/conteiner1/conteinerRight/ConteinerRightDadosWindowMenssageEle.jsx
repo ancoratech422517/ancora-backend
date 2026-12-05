@@ -61,7 +61,7 @@ export default function ConteinerRightDadosWindowMenssageEle ({texto , hora , no
                             <em>{mensagemOriginal}</em>
                         </div>
                     )}
-                    <li> {texto} </li>
+                    <div className="textoUserMessage">{texto}</div>
                 </div>
             </div>
             <span> {hora} </span>

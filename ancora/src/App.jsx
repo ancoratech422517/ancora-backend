@@ -19,7 +19,6 @@ import VoiceCallOverlay from './conteinerPrincipal/conteiner1/conteinerRight/Voi
 const PublicAdPage = lazy(() => import('./conteinerPrincipal/conteiner3/PublicAdPage'))
 import { getInitialTheme } from './utils/theme'
 import { preparePrivateMediaStorage } from './utils/privateMediaStorage'
-import { useApiRequestLoading } from './utils/apiRequestTracker'
 import ContainerLoading from './components/ContainerLoading'
 import { ASSISTANT_CHAT_TYPE } from './conteinerPrincipal/assistente/assistantConfig'
 
@@ -52,7 +51,6 @@ class ConteinerRenderErrorBoundary extends Component {
 
 function App() {
   const publicAdId = new URLSearchParams(window.location.search).get("ad")
-  const apiRequestLoading = useApiRequestLoading()
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = getInitialTheme();
   }, []);
@@ -76,8 +74,9 @@ function App() {
     ChatAtivo,
     chatThemeId
   } = useUserStore()
-  const [carregandoSessao, setCarregandoSessao] = useState(false)
   const [sessaoInicializada, setSessaoInicializada] = useState(false)
+  const [navegacaoDuranteSessao, setNavegacaoDuranteSessao] = useState(false)
+  const navegacaoDuranteSessaoRef = useRef(false)
   const buscouNotificacoes = useRef(false)
   const jaChegouSessao = useRef(false)
   const chatThemePalette = CHAT_THEMES.find((theme) => theme.id === chatThemeId)
@@ -158,9 +157,16 @@ function App() {
     }
   }
   
-  const containerAtual = sessaoInicializada
+  const containerAtual = sessaoInicializada || navegacaoDuranteSessao
     ? ativar
     : dadosUsuario?.id ? "conteiner1" : "conteiner6"
+  const navegarParaConteiner = (container) => {
+    if (!sessaoInicializada) {
+      navegacaoDuranteSessaoRef.current = true
+      setNavegacaoDuranteSessao(true)
+    }
+    setAtivar(container)
+  }
   const assistantChatActive = containerAtual === "conteiner1"
     && ChatAtivo?.tipo_chat === ASSISTANT_CHAT_TYPE
   const academyActive = containerAtual === "academy"
@@ -221,7 +227,9 @@ function App() {
 
     if (!socket?.connected) {
       console.log("Conectando WebSocket para o ID:", dadosUsuario.id)
-      conectarSocket()
+      conectarSocket().catch((error) => {
+        console.error("Não foi possível conectar o WebSocket:", error)
+      })
       return
     }
 
@@ -248,7 +256,9 @@ function App() {
         if (res.ok) {
           const dados = await res.json()
           setDados(dados)
-          setAtivar(returnToWallet ? "wallet" : "conteiner1")
+          if (!navegacaoDuranteSessaoRef.current) {
+            setAtivar(returnToWallet ? "wallet" : "conteiner1")
+          }
           console.log("✅ Sessão restaurada:", dados.nome)
         } else if (res.status === 401) {
           setAtivar("conteiner6")
@@ -258,13 +268,12 @@ function App() {
         }
       } catch (err) {
         console.warn("Não foi possível validar a sessão com o servidor:", err)
-        if (cachedUser?.id && err?.message !== "Sessão expirada") {
+        if (cachedUser?.id && err?.message !== "Sessão expirada" && !navegacaoDuranteSessaoRef.current) {
           setAtivar(returnToWallet ? "wallet" : "conteiner1")
-        } else {
+        } else if (!cachedUser?.id || err?.message === "Sessão expirada") {
           setAtivar("conteiner6")
         }
       } finally {
-        setCarregandoSessao(false)
         setSessaoInicializada(true)
       }
     }
@@ -272,17 +281,13 @@ function App() {
   }, [publicAdId, setAtivar, setDados, urlBancoDeDados])
 
   const renderizar_conteiner = () => {
-    if (carregandoSessao) {
-      return <ContainerLoading className="loading-page" label="A carregar a sessão" />
-    }
-
     switch(containerAtual) {
-      case "conteiner1": return <Conteiner1 ativarConteiner={setAtivar} />
+      case "conteiner1": return <Conteiner1 ativarConteiner={navegarParaConteiner} />
       case "conteiner2": return <Conteiner2 />
       case "conteiner3": return <Conteiner3 />
       case "conteiner4": return <Conteiner4 />
       case "conteiner8": return <Conteiner8 />
-      case "conteiner5": return <Conteiner5 dadosUsuario={dadosUsuario} />
+      case "conteiner5": return <Conteiner5 dadosUsuario={dadosUsuario} ativarConteiner={navegarParaConteiner} />
       case "wallet": return <CarteiraDigital onBack={() => setAtivar("conteiner5")} />
       case "academy": return <AncoraAcademy />
       case "conteiner6": return <Conteiner6 ativarConteiner={setAtivar} setConta={setAtivar} />
@@ -297,7 +302,6 @@ function App() {
         <Suspense fallback={<ContainerLoading className="container-loading-page" label="A carregar anúncio" />}>
           <PublicAdPage adId={publicAdId} />
         </Suspense>
-        {apiRequestLoading && <ContainerLoading global label="A processar pedido" />}
       </>
     )
   }
@@ -312,8 +316,8 @@ function App() {
       }
       style={chatThemePalette?.style}
     >
-      {!carregandoSessao && containerAtual !== "conteiner6" && !academyActive && !walletActive && (
-        <MenuConteinerLeft ativarConteiner={setAtivar} setDadosUsuario={setDados} />
+      {containerAtual !== "conteiner6" && !academyActive && !walletActive && (
+        <MenuConteinerLeft ativarConteiner={navegarParaConteiner} setDadosUsuario={setDados} />
       )}
       <div className="conteinerPrincipalConteudo">
         <Suspense fallback={<ContainerLoading overlay label="A carregar aba" />}>
@@ -328,10 +332,6 @@ function App() {
         </Suspense>
       </div>
       <VoiceCallOverlay />
-      {apiRequestLoading && !carregandoSessao && (
-        <ContainerLoading global label="A processar pedido" />
-      )}
-
     </section>
   )
 }

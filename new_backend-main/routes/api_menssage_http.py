@@ -4,8 +4,12 @@ from datetime import datetime, timezone
 import cloudinary.uploader
 from flask import Blueprint, current_app, g, jsonify, request
 
-from models.database import Amigo, Menssagens, Usuario, db
-from service.pushy_service import enviar_notificacao_pushy
+from models.database import Amigo, Usuario, db
+from routes.websocket import socketio
+from service.chat_message_queue import (
+    ChatQueueUnavailable,
+    enfileirar_mensagem_chat,
+)
 from service.friend_access import users_are_unblocked_friends
 from service.upload_validation import upload_size, validate_extension
 
@@ -83,47 +87,62 @@ def send_message_with_file():
             return jsonify({"success": False, "error": "A mensagem não pode ficar vazia"}), 400
 
         now = datetime.now(timezone.utc).replace(tzinfo=None)
-        stored = Menssagens(
-            nossa_sala=room,
-            menssagem=message,
-            id_remitente=sender_id,
-            nome_remitente=sender.nome,
-            id_destinatario=recipient_id,
-            nome_destinatario=recipient.nome,
-            data_envio=now.strftime("%H:%M"),
-            lida=False,
-            tipo="arquivo" if file_url else "texto",
-            file_url=file_url,
-            public_id=public_id,
-            file_name=file_name,
-            mime_type=mime_type,
-            file_size=file_size,
-        )
-        db.session.add(stored)
-        db.session.commit()
+        client_message_id = request.form.get("client_message_id", "").strip()
+        if client_message_id and len(client_message_id) > 80:
+            return jsonify({"success": False, "error": "Identificador de mensagem inválido"}), 400
+        client_message_id = client_message_id or uuid.uuid4().hex
+        message_data = {
+            "nossa_sala": room,
+            "menssagem": message,
+            "id_remitente": sender_id,
+            "nome_remitente": sender.nome,
+            "id_destinatario": recipient_id,
+            "nome_destinatario": recipient.nome,
+            "data_envio": now.strftime("%H:%M"),
+            "lida": False,
+            "tipo": "arquivo" if file_url else "texto",
+            "file_url": file_url,
+            "public_id": public_id,
+            "file_name": file_name,
+            "mime_type": mime_type,
+            "file_size": file_size,
+            "reply_to_id": None,
+            "reply_to_menssagem": None,
+            "reply_to_nome": None,
+            "client_message_id": client_message_id,
+        }
+        try:
+            mensagem_id = enfileirar_mensagem_chat(message_data)
+        except ChatQueueUnavailable:
+            return jsonify({
+                "success": False,
+                "error": "Fila de mensagens temporariamente indisponível",
+            }), 503
+        except Exception:
+            current_app.logger.exception("Falha ao enfileirar mensagem HTTP")
+            return jsonify({"success": False, "error": "Erro interno"}), 500
 
-        notification_text = message or f"{sender.nome} enviou um ficheiro."
-        notification_text = notification_text[:157] + "..." if len(notification_text) > 160 else notification_text
-        enviar_notificacao_pushy(
-            recipient_id,
-            sender.nome,
-            notification_text,
-            {
-                "type": "new_message",
-                "sender_id": sender_id,
-                "room": room,
-                "message_type": stored.tipo,
-                "file_name": file_name,
-                "mime_type": mime_type,
-            },
-            sala_ativa=room,
-        )
+        if mensagem_id is not None:
+            return jsonify({
+                "success": True,
+                "mensagem_id": mensagem_id,
+                "client_message_id": client_message_id,
+            }), 200
+
+        pending_message = {
+            **message_data,
+            "id": f"pending:{client_message_id}",
+            "pending_persistence": True,
+        }
+        socketio.emit("receber_menssagem", pending_message, room=room)
         return jsonify({
             "success": True,
-            "mensagem_id": stored.id,
+            "queued": True,
+            "mensagem_id": f"pending:{client_message_id}",
+            "client_message_id": client_message_id,
             "file_url": file_url,
-            "tipo": stored.tipo,
-        }), 201
+            "tipo": message_data["tipo"],
+        }), 202
     except Exception:
         db.session.rollback()
         current_app.logger.exception("Falha ao enviar mensagem com ficheiro")

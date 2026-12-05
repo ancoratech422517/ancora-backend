@@ -25,7 +25,7 @@ function getProductImage(path, baseUrl) {
 }
 
 export default function Conteiner2() {
-    const { TodosProdutos, urlBancoDeDados, setDadosSombra } = useUserStore();
+    const { TodosProdutos, TodosProdutosEstado, urlBancoDeDados, setDadosSombra } = useUserStore();
     const products = useMemo(() => (Array.isArray(TodosProdutos) ? TodosProdutos : [])
         .map((product, index) => ({
             id: product.id,
@@ -81,6 +81,8 @@ export default function Conteiner2() {
                     currency="AOA"
                     location="Angola"
                     heroImage={products[0]?.image || Loja}
+                    productsLoading={products.length === 0 && ["idle", "loading"].includes(TodosProdutosEstado)}
+                    productsError={TodosProdutosEstado === "error" ? "Não foi possível carregar os produtos da plataforma." : ""}
                     onToggleFavorite={toggleFavorite}
                     onSelectProduct={openProduct}
                     onCheckout={startCheckout}

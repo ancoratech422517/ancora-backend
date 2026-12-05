@@ -10,6 +10,7 @@ import Perfil from "../../../../../assets/img_fundo_vazio/perfil.png"
 import { tipoPreviaMensagem } from "../../../../../utils/mensagemPreview";
 import CheckOne from "../../../../components/conteinerSvg/chcke_one";
 import CheckTwo from "../../../../components/conteinerSvg/check_two";
+import { toast } from "sonner";
 export default function GeralChatDados ({dados, quantidade_menssagem_lida}) {
     const tipoPrevia = tipoPreviaMensagem(dados?.ultima_menssagem);
  
@@ -136,14 +137,7 @@ export default function GeralChatDados ({dados, quantidade_menssagem_lida}) {
         setMostrarConteinerUsuarioConvite(false)
         setEstadoConteinerAdicionarVideo(false)
         setMostrarMenuConfiguracao(false)
-        if (!socketAtual?.connected) {
-            console.log("❌ Socket não conectado ainda. Tentando reconectar...")
-            useUserStore.getState().conectarSocket() // Força conectar
-            alert("Conectando ao chat, tenta de novo em 1s")
-            return
-        }
 
-        console.log("✅ Entrando na sala com socket:", socketAtual.id)
         DadosActive(
             e,
             dados.nome,
@@ -161,6 +155,12 @@ export default function GeralChatDados ({dados, quantidade_menssagem_lida}) {
             setMostrarChat,
             
         )
+        if (!socketAtual?.connected) {
+            useUserStore.getState().conectarSocket().catch((error) => {
+                console.error("Não foi possível conectar ao chat:", error)
+                toast.error("A conversa abriu, mas a ligação ao chat falhou. Verifique a internet e tente novamente.")
+            })
+        }
     }
     let classeQuantidadeMenssagemLida = `GeralChatDadosObjectNewMenssage sala_${dados.nossa_sala}`
     let idHoraMenssagem = `hora_mensagem_${dados.nossa_sala}`

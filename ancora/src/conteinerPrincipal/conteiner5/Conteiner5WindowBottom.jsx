@@ -13,7 +13,7 @@ import { ConteinerSendDadosTrafego } from "./js/ConteinerSendDadosTrfego";
 import { ConteinerDadosTrafego } from "./js/ConteinerDadosTrafego";
 import Loading3 from "../components/conteinerComponentesJsx/loading3";
 import { ConteinerDepositarDinheiroNaConta } from "./js/ConteinerDepositarDinheiroNaConta";
-export default function Conteiner5WindowBottom () {
+export default function Conteiner5WindowBottom ({ ativarConteiner }) {
     const dadosUsuario = useUserStore((state) => state.dadosUsuario);
     const {MostrarContRightWindow5 , ProdutoUsuario , urlBancoDeDados , MostrarProdutoTrafego , setMostrarProdutoTrafego , setTrafegoEscolhido , trafegoEscolhido , setDadosTrafego , buscar_notificacao , setEstadoConteinerDeposito , estadoConteinerDeposito} = useUserStore()
     const responsivo = window.innerWidth
@@ -291,7 +291,7 @@ export default function Conteiner5WindowBottom () {
             case true:
                 return (
                     <div className="Conteiner5WindowBottom">
-                        <Conteiner5WindowConteinerRight />
+                        <Conteiner5WindowConteinerRight ativarConteiner={ativarConteiner} />
                         {condicaoEstadoConteinerDesposito()}
                         {condicaoEstadoMenuTrafego()}
                         {condicaoEstadoTrafegoAtivo()}
@@ -301,13 +301,13 @@ export default function Conteiner5WindowBottom () {
             case false:
                 return (
                     <div className="Conteiner5WindowBottom">
-                        <Conteiner5WindowConteinerLeft />
+                        <Conteiner5WindowConteinerLeft ativarConteiner={ativarConteiner} />
                     </div>
                 );
             default:
                 return (
                     <div className="Conteiner5WindowBottom">
-                        <Conteiner5WindowConteinerLeft />
+                        <Conteiner5WindowConteinerLeft ativarConteiner={ativarConteiner} />
                     </div>
                 );
         }
@@ -318,8 +318,8 @@ export default function Conteiner5WindowBottom () {
             return (
 
                     <div className="Conteiner5WindowBottom">
-                            <Conteiner5WindowConteinerLeft />
-                            <Conteiner5WindowConteinerRight />
+                            <Conteiner5WindowConteinerLeft ativarConteiner={ativarConteiner} />
+                            <Conteiner5WindowConteinerRight ativarConteiner={ativarConteiner} />
                             {condicaoEstadoMenuTrafego()}
                             {condicaoEstadoTrafegoAtivo()}
                             {condicaoEstadoConteinerDesposito()}

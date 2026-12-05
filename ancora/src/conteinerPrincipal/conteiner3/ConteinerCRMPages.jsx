@@ -117,7 +117,12 @@ export function Calendario() {
 
 export function Relatorios() {
   const [d, setD] = useState(null), [error, setError] = useState(""), [attempt, setAttempt] = useState(0);
-  const { rows: savedReports, error: savedReportsError, reload: reloadSavedReports } = useList("relatorios");
+  const {
+    rows: savedReports,
+    load: savedReportsLoading,
+    error: savedReportsError,
+    reload: reloadSavedReports,
+  } = useList("relatorios");
   useEffect(() => {
     let active = true;
     loadDash()
@@ -131,7 +136,19 @@ export function Relatorios() {
     a.href = URL.createObjectURL(new Blob(["\ufeff" + t], { type: "text/csv" })); a.download = `ancora-${r}.csv`; a.click();
   };
   if (error && !d) return <Shell><p className="crmErr" role="alert">{error}</p><button className="crmBtn" onClick={() => { setError(""); setAttempt(value => value + 1); }}>Tentar novamente</button></Shell>;
-  if (!d) return <Shell>A carregar…</Shell>;
+  if (!d) return (
+    <Shell>
+      <div className="pgHead"><h2>Relatórios</h2></div>
+      <div className="relGrid crmReportSkeleton" role="status" aria-label="A carregar relatórios">
+        {[0, 1].map(index => (
+          <div className="crmCard chartBox" key={index} aria-hidden="true">
+            <span className="crmSkeletonBlock crmSkeletonTitle" />
+            <span className="crmSkeletonBlock crmDashboardSkeletonPlot" />
+          </div>
+        ))}
+      </div>
+    </Shell>
+  );
   return (
     <Shell>
       <div className="pgHead"><h2>Relatórios</h2></div>
@@ -154,6 +171,16 @@ export function Relatorios() {
             </button>
           </p>
         )}
+        {savedReportsLoading && (
+          <div role="status" aria-label="A carregar relatórios registados">
+            {[0, 1, 2].map(index => (
+              <article className="crmReportRecord crmReportRecordSkeleton" key={index} aria-hidden="true">
+                <span className="crmSkeletonBlock crmReportSkeletonLine" />
+                <span className="crmSkeletonBlock crmReportSkeletonBody" />
+              </article>
+            ))}
+          </div>
+        )}
         {savedReports.map(report => (
           <article className="crmReportRecord" key={report.id}>
             <h4>{report.titulo}</h4>
@@ -161,7 +188,7 @@ export function Relatorios() {
             <div>{report.conteudo}</div>
           </article>
         ))}
-        {!savedReports.length && !savedReportsError && <p>Sem relatórios registados pelo assistente.</p>}
+        {!savedReportsLoading && !savedReports.length && !savedReportsError && <p>Sem relatórios registados pelo assistente.</p>}
       </div>
     </Shell>
   );

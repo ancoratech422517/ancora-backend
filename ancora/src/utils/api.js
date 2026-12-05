@@ -6,7 +6,6 @@ import {
   OfflineQueuedError,
   startOfflineRequestSync,
 } from "./offlineOutbox"
-import { beginApiRequest } from "./apiRequestTracker"
 
 let accessToken = null
 let accessTokenExpiresAt = 0
@@ -107,35 +106,30 @@ export function installBearerTokenFetch() {
       return rawFetch(input, init)
     }
 
-    const finishApiRequest = beginApiRequest()
-    try {
-      if (isPublicBackendRequest(requestUrl)) {
-        return await rawFetch(input, init)
-      }
-
-      const retryInput = input instanceof Request ? input.clone() : input
-      const headers = new Headers(input instanceof Request ? input.headers : undefined)
-      new Headers(init.headers).forEach((value, key) => headers.set(key, value))
-      const token = await getAccessToken()
-      if (token) {
-        headers.set("Authorization", `Bearer ${token}`)
-      } else {
-        headers.delete("Authorization")
-      }
-      const response = await rawFetch(input, { ...init, headers })
-      if (response.status !== 401) {
-        return response
-      }
-
-      const refreshedToken = await getAccessToken({ forceRefresh: true })
-      if (!refreshedToken) {
-        return response
-      }
-      headers.set("Authorization", `Bearer ${refreshedToken}`)
-      return await rawFetch(retryInput, { ...init, headers })
-    } finally {
-      finishApiRequest()
+    if (isPublicBackendRequest(requestUrl)) {
+      return rawFetch(input, init)
     }
+
+    const retryInput = input instanceof Request ? input.clone() : input
+    const headers = new Headers(input instanceof Request ? input.headers : undefined)
+    new Headers(init.headers).forEach((value, key) => headers.set(key, value))
+    const token = await getAccessToken()
+    if (token) {
+      headers.set("Authorization", `Bearer ${token}`)
+    } else {
+      headers.delete("Authorization")
+    }
+    const response = await rawFetch(input, { ...init, headers })
+    if (response.status !== 401) {
+      return response
+    }
+
+    const refreshedToken = await getAccessToken({ forceRefresh: true })
+    if (!refreshedToken) {
+      return response
+    }
+    headers.set("Authorization", `Bearer ${refreshedToken}`)
+    return rawFetch(retryInput, { ...init, headers })
   }
   Object.defineProperty(authenticatedFetch, "__ancoraBearerInstalled", {
     value: true,

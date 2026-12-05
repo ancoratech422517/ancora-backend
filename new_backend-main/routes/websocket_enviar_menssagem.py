@@ -1,14 +1,20 @@
-from flask_socketio import join_room, leave_room, emit
-from routes.websocket import socketio
-from datetime import datetime 
 import json
 import os
+import uuid
+from datetime import datetime
 from urllib.parse import urlsplit
+
+from flask import current_app
+from flask_socketio import emit
+
 from models.database import Menssagens, db, Amigo, Usuario
-from service.pushy_service import enviar_notificacao_pushy
-from sqlalchemy.exc import IntegrityError
+from routes.websocket import socketio
 from routes.websoket_conectUser import get_user_id_from_cookie
 from service.friend_access import users_are_unblocked_friends
+from service.chat_message_queue import (
+    ChatQueueUnavailable,
+    enfileirar_mensagem_chat,
+)
 
 @socketio.on("enviar_menssagem_na_sala")
 def enviar_menssagem_na_sala(data):
@@ -48,10 +54,12 @@ def enviar_menssagem_na_sala(data):
         return {"success": False, "error": "Mensagem vazia ou demasiado grande"}
     id_remitente = usuario.id
     nome_remitente = usuario.nome
-    foto_remitente = usuario.foto_usuario
     id_amigo = amigo.id
     nome_amigo = amigo.nome
-    client_message_id = str(data.get("client_message_id") or "").strip()[:80] or None
+    client_message_id = (
+        str(data.get("client_message_id") or "").strip()[:80]
+        or uuid.uuid4().hex
+    )
     if client_message_id:
         existing_message = Menssagens.query.filter_by(
             client_message_id=client_message_id
@@ -169,83 +177,45 @@ def enviar_menssagem_na_sala(data):
         "client_message_id": client_message_id,
         **dados_arquivo
     }
-    try:
-        armazenar_menssagem = Menssagens(**dados)
-        db.session.add(armazenar_menssagem)
-        db.session.commit()
-    except IntegrityError as err:
-        db.session.rollback()
-        if client_message_id:
-            existing_message = Menssagens.query.filter_by(
-                client_message_id=client_message_id
-            ).first()
-            if (
-                existing_message
-                and str(existing_message.id_remitente) == str(id_remitente)
-                and str(existing_message.nossa_sala) == str(nossa_sala)
-            ):
-                return {
-                    "success": True,
-                    "mensagem_id": existing_message.id,
-                    "client_message_id": client_message_id
-                }
-        print(f"erro ao armazenar a menssagem: {err}")
-        return {"success": False, "error": "Mensagem não foi armazenada no banco de dados"}
-    except Exception as err:
-        db.session.rollback()
-        print(f"erro ao armazenar a menssagem: {err}")
-        return {"success": False, "error": "Mensagem não foi armazenada no banco de dados"}
-
-    dados["id"] = armazenar_menssagem.id
-    print("menssagem armazenada com sucesso")
+    mensagem_pendente = {
+        **dados,
+        "id": f"pending:{client_message_id}",
+        "pending": True,
+        "deliveryState": "pending",
+        "pending_persistence": True,
+    }
+    emit("receber_menssagem", mensagem_pendente, room=str(id_amigo))
 
     try:
-        texto_notificacao = str(menssagem or "Você recebeu uma nova mensagem.")
-        if len(texto_notificacao) > 160:
-            texto_notificacao = f"{texto_notificacao[:157]}..."
-        enviar_notificacao_pushy(
-            id_amigo,
-            nome_remitente or "Nova mensagem",
-            texto_notificacao,
-            {
-                "type": "new_message",
-                "sender_id": id_remitente,
-                "room": nossa_sala,
-                "foto_usuario": foto_remitente,
-                "foto_remitente": foto_remitente,
-            },
-            sala_ativa=nossa_sala
-        )
-        
+        mensagem_id = enfileirar_mensagem_chat(dados)
+    except ChatQueueUnavailable:
+        return {"success": False, "error": "Fila de mensagens temporariamente indisponível"}
+    except ValueError as error:
+        return {"success": False, "error": str(error)}
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception("Falha ao enfileirar mensagem de chat")
+        return {"success": False, "error": "Não foi possível aceitar a mensagem"}
 
-        # --- LÓGICA DE NOTIFICAÇÃO (BOLINHA) ---
-        
-        # 2. Conta quantas mensagens não lidas o DESTINATÁRIO tem NESTA sala
-        quantidade = Menssagens.query.filter_by(
-            id_destinatario = id_amigo,
-            nossa_sala = nossa_sala,
-            lida = False
-        ).count()
+    if mensagem_id is not None:
+        existing_message = Menssagens.query.filter_by(
+            client_message_id=client_message_id
+        ).first()
+        if (
+            not existing_message
+            or str(existing_message.id_remitente) != str(id_remitente)
+            or str(existing_message.nossa_sala) != str(nossa_sala)
+        ):
+            return {"success": False, "error": "Identificador de mensagem já utilizado"}
+        return {
+            "success": True,
+            "mensagem_id": existing_message.id,
+            "client_message_id": client_message_id,
+        }
 
-        # 3. Envia APENAS para o destinatário a nova quantidade
-        # O id_amigo no pacote é o id_remitente (quem enviou), 
-        # para que o destinatário saiba de QUEM é a notificação.
-        emit("responsta_nova_quantidade_de_menssagem", {
-            "quantidade": quantidade,
-            "id_amigo": id_remitente,
-            "nossa_sala":nossa_sala,
-            "nova_menssagem":menssagem,
-            "horario_formatado":horario_formatado,
-            "ultima_menssagem_remitente_id": id_remitente,
-            "ultima_menssagem_lida": False
-        }, room = str(id_amigo))
-    except Exception as err:
-        print(f"mensagem persistida, mas falhou uma notificação secundária: {err}")
-
-    # 4. Envia a mensagem para a sala de chat aberta
-    emit("receber_menssagem", dados, room = str(nossa_sala))
     return {
         "success": True,
-        "mensagem_id": armazenar_menssagem.id,
-        "client_message_id": client_message_id
+        "queued": True,
+        "mensagem_id": mensagem_pendente["id"],
+        "client_message_id": client_message_id,
     }

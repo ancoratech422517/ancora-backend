@@ -10,6 +10,11 @@ from alembic.operations import Operations
 
 from models.database import Amigo, Menssagens, Usuario, db
 from routes.websocket_enviar_menssagem import enviar_menssagem_na_sala
+from service.chat_message_queue import (
+    ChatQueueUnavailable,
+    enfileirar_mensagem_chat,
+    persistir_mensagem_chat,
+)
 
 MIGRATION_PATH = Path(__file__).resolve().parents[1] / "migrations" / "versions" / "47b19d2a6f03_add_client_message_id.py"
 MIGRATION_SPEC = importlib.util.spec_from_file_location("offline_chat_migration", MIGRATION_PATH)
@@ -34,6 +39,7 @@ class OfflineChatTests(unittest.TestCase):
                     senha_hash="hash",
                     email="remetente@example.test",
                     data_nascimento="1990-01-01",
+                    codigo_convite="remetente",
                 ),
                 Usuario(
                     nome="Destinatário",
@@ -41,6 +47,7 @@ class OfflineChatTests(unittest.TestCase):
                     senha_hash="hash",
                     email="destinatario@example.test",
                     data_nascimento="1990-01-01",
+                    codigo_convite="destinatario",
                 ),
             ])
             db.session.add(Amigo(
@@ -56,6 +63,7 @@ class OfflineChatTests(unittest.TestCase):
             db.drop_all()
 
     def test_replayed_client_message_id_persists_only_one_message(self):
+        ordem_de_entrega = []
         payload = {
             "client_message_id": "offline-client-message-1",
             "nossa_sala": "room-1",
@@ -66,22 +74,70 @@ class OfflineChatTests(unittest.TestCase):
             "menssagem": "Mensagem criada offline",
         }
         with self.app.app_context(), \
-             patch("routes.websocket_enviar_menssagem.emit"), \
-             patch("routes.websocket_enviar_menssagem.enviar_notificacao_pushy"), \
+             patch(
+                 "routes.websocket_enviar_menssagem.emit",
+                 side_effect=lambda *args, **kwargs: ordem_de_entrega.append(
+                     ("entrega", kwargs.get("room"))
+                 ),
+             ) as emit_message, \
+             patch(
+                 "routes.websocket_enviar_menssagem.enfileirar_mensagem_chat",
+                 side_effect=lambda _: (
+                     ordem_de_entrega.append(("redis", None)) or None
+                 ),
+             ) as enqueue, \
+             patch("service.chat_message_queue.get_redis", return_value=_FakeRedis()), \
+             patch("service.chat_message_queue.invalidate_chat_history"), \
+             patch("service.chat_message_queue.socketio.emit"), \
              patch(
                  "routes.websocket_enviar_menssagem.get_user_id_from_cookie",
                  return_value="1",
              ):
-            first = enviar_menssagem_na_sala(payload)
-            replay = enviar_menssagem_na_sala(payload)
+            queued = enviar_menssagem_na_sala(payload)
 
-            self.assertTrue(first["success"])
-            self.assertTrue(replay["success"])
-            self.assertEqual(first["mensagem_id"], replay["mensagem_id"])
-            stored_message = db.session.get(Menssagens, first["mensagem_id"])
+            self.assertTrue(queued["success"])
+            self.assertTrue(queued["queued"])
+            self.assertEqual(Menssagens.query.count(), 0)
+            enqueue.assert_called_once()
+            emit_message.assert_called_once()
+            self.assertEqual(
+                [etapa[0] for etapa in ordem_de_entrega],
+                ["entrega", "redis"],
+            )
+            evento, mensagem_enviada = emit_message.call_args.args
+            self.assertEqual(evento, "receber_menssagem")
+            self.assertEqual(emit_message.call_args.kwargs["room"], "2")
+            self.assertTrue(mensagem_enviada["pending_persistence"])
+            self.assertEqual(mensagem_enviada["deliveryState"], "pending")
+            self.assertEqual(
+                mensagem_enviada["id"],
+                f"pending:{queued['client_message_id']}",
+            )
+            persisted_payload = {
+                "client_message_id": queued["client_message_id"],
+                "nossa_sala": "room-1",
+                "menssagem": "Mensagem criada offline",
+                "id_remitente": 1,
+                "nome_remitente": "Remetente",
+                "id_destinatario": 2,
+                "nome_destinatario": "Destinatário",
+                "data_envio": "12:00",
+                "lida": False,
+                "tipo": "texto",
+                "reply_to_id": None,
+                "reply_to_menssagem": None,
+                "reply_to_nome": None,
+            }
+            first = persistir_mensagem_chat(persisted_payload)
+            replay = persistir_mensagem_chat(persisted_payload)
+
+            self.assertEqual(first["id"], replay["id"])
+            stored_message = db.session.get(Menssagens, first["id"])
             self.assertEqual(stored_message.id_remitente, 1)
             self.assertEqual(
-                Menssagens.query.filter_by(client_message_id=payload["client_message_id"]).count(),
+                Menssagens.query.filter_by(
+                    client_message_id=queued["client_message_id"]
+                ).count(),
                 1,
             )
 
@@ -97,3 +153,19 @@ class OfflineChatTests(unittest.TestCase):
             self.assertIn("client_message_id", columns)
             self.assertTrue(indexes["ix_menssagens_client_message_id"]["unique"])
         engine.dispose()
+
+    def test_queue_rejects_message_when_redis_is_unavailable(self):
+        with patch("service.chat_message_queue.get_redis", return_value=None):
+            with self.assertRaises(ChatQueueUnavailable):
+                enfileirar_mensagem_chat({"client_message_id": "unavailable"})
+
+
+class _FakeRedis:
+    def __init__(self):
+        self.values = {}
+
+    def setex(self, key, ttl, value):
+        self.values[key] = value
+
+    def delete(self, key):
+        self.values.pop(key, None)

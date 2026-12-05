@@ -332,6 +332,57 @@
   transform: translateY(-3px);
   box-shadow: 0 16px 34px rgb(15 23 42 / 12%);
 }
+.adsKpisSkeleton article {
+  min-height: 82px;
+  justify-content: center;
+}
+.adsSkeletonMetricLabel {
+  width: 58%;
+  height: 12px;
+}
+.adsSkeletonMetricValue {
+  width: 42%;
+  height: 25px;
+}
+.adsChartSkeleton {
+  display: grid;
+  min-height: 260px;
+  align-content: start;
+  gap: 18px;
+}
+.adsSkeletonChart {
+  width: 100%;
+  height: 190px;
+}
+.adsSavedCardSkeleton {
+  pointer-events: none;
+}
+.adsSavedCardSkeleton:hover {
+  transform: none;
+  box-shadow: 0 12px 30px rgb(15 23 42 / 7%);
+}
+.adsSkeletonTitle {
+  width: 72%;
+  height: 18px;
+}
+.adsSkeletonDescription {
+  width: 94%;
+  height: 12px;
+  margin-top: 12px;
+}
+.adsSkeletonMetric {
+  width: 40%;
+  height: 11px;
+}
+.adsSkeletonPrice {
+  width: 34%;
+  height: 16px;
+}
+.adsSkeletonActions {
+  width: 100px;
+  height: 34px;
+  border-radius: 20px;
+}
 .adsSavedContent {
   padding: 14px;
 }

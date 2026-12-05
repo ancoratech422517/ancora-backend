@@ -9,6 +9,7 @@ import { useUserStore } from "../../../../../useUseSotore";
 import { DadosActive } from "../js/geralChatDadosAction";
 import GeralConteinerPrincipalLeftConteinerEstado from "./GeralConteinerPrincipalLeftConteinerEstado";
 import Perfil from "../../../../../assets/img_fundo_vazio/perfil.png"
+import { toast } from "sonner";
 export default function GeralConteinerPrincialLeft () {
     const [viwChat, setViewChat] = useState("chat");
     const {
@@ -101,13 +102,6 @@ export default function GeralConteinerPrincialLeft () {
         buscar_aluno_turma(turmaSelecionada.nome_Turma , turmaSelecionada.id_admin_Turma)
         buscar_agenda_turma(turmaSelecionada.nome_Turma , turmaSelecionada.id_admin_Turma)
         buscar_video_turma(turmaSelecionada.nome_Turma , turmaSelecionada.id_admin_Turma)
-        // Correção de segurança igual ao chat privado
-        if (!socketAtual || !socketAtual.connected) {
-            useUserStore.getState().conectarSocket();
-            console.log("Conectando ao socket da turma...");
-            return;
-        }
-        
         setmostrarConteinerCurso(false)
             //sala_Turma
         console.log("✅ Entrando na sala de grupo:", turmaSelecionada.sala_Turma);
@@ -134,6 +128,12 @@ export default function GeralConteinerPrincialLeft () {
             
             
         );
+        if (!socketAtual?.connected) {
+            useUserStore.getState().conectarSocket().catch((error) => {
+                console.error("Não foi possível conectar ao chat da turma:", error)
+                toast.error("A turma abriu, mas a ligação ao chat falhou. Verifique a internet e tente novamente.")
+            })
+        }
     };
 
     const dadosTurma = () => {

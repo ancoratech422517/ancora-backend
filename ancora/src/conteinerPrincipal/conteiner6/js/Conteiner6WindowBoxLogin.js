@@ -2,8 +2,7 @@ import { useUserStore } from "../../../useUseSotore"
 import { salvarTokenPushy, solicitarTokenPushy } from "../../../utils/pushy_my.js"
 import { setAccessToken } from "../../../utils/api"
 
-export async function Login(ativarConteiner, setDados , setEstadoLoading , setErro) { 
-    setEstadoLoading("True")
+export async function Login(ativarConteiner, setDados, setErro) {
     setErro("False")
     const URL_BACKEND_ANCORA = useUserStore.getState().urlBancoDeDados
     const telefone = document.getElementById("TerminalLogin").value.replace(/\D/g, "")
@@ -11,7 +10,6 @@ export async function Login(ativarConteiner, setDados , setEstadoLoading , setEr
     
     if (!telefone || !senha) {
         console.log("preencha o campo da foto")
-        setEstadoLoading("False")
         return
     }
     
@@ -36,7 +34,6 @@ export async function Login(ativarConteiner, setDados , setEstadoLoading , setEr
         const get_response_logar = await logar.json()
         
         if (!logar.ok || get_response_logar.status === "False") {
-            setEstadoLoading("False")
             if (logar.status === 429) {
                 setErro("Muitas tentativas de acesso a esta conta. Aguarde alguns minutos e tente novamente.")
             } else if (logar.status === 401) {
@@ -52,18 +49,6 @@ export async function Login(ativarConteiner, setDados , setEstadoLoading , setEr
         delete dadosUsuario.expires_in
         console.log("Login concluído.")
 
-        try {
-            const pushToken = await pushTokenPromise
-            if (pushToken) {
-                await salvarTokenPushy(pushToken)
-                console.info("Token Pushy sincronizado com o backend.")
-            }
-        } catch (erroPushy) {
-            console.error("Não foi possível sincronizar o token Pushy:", erroPushy)
-        }
-
-        setEstadoLoading("False")
-
         if (setDados) {
             setDados(dadosUsuario)
         }
@@ -71,11 +56,20 @@ export async function Login(ativarConteiner, setDados , setEstadoLoading , setEr
         if (ativarConteiner) {
             ativarConteiner("conteiner1") // Muda a tela no App.jsx
         }
+
+        void pushTokenPromise
+            .then(async (pushToken) => {
+                if (!pushToken) return
+                await salvarTokenPushy(pushToken)
+                console.info("Token Pushy sincronizado com o backend.")
+            })
+            .catch((erroPushy) => {
+                console.error("Não foi possível sincronizar o token Pushy:", erroPushy)
+            })
         
     } catch (err) {
         console.error("Erro de conexão:", err)
         alert("Erro de conexão com servidor",err)
-        setEstadoLoading("False")
     }
 }
 

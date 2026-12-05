@@ -820,7 +820,30 @@ function SocialNetwork() {
   };
 
   const renderPostList = () => {
-    if (loading) return <div className="social-card social-empty">A carregar publicações...</div>;
+    if (loading) return (
+      <div className="social-post-list social-post-list-skeleton" role="status" aria-label="A carregar publicações">
+        {Array.from({ length: 3 }, (_, index) => (
+          <article className="social-card social-post social-post-skeleton" aria-hidden="true" key={`post-skeleton-${index}`}>
+            <div className="social-post-header">
+              <span className="social-skeleton-avatar" />
+              <span className="social-skeleton-user">
+                <i className="social-skeleton-line social-skeleton-name" />
+                <i className="social-skeleton-line social-skeleton-subtitle" />
+              </span>
+            </div>
+            <span className="social-skeleton-media" />
+            <div className="social-skeleton-copy">
+              <i className="social-skeleton-line" />
+              <i className="social-skeleton-line social-skeleton-line-short" />
+            </div>
+            <div className="social-skeleton-actions">
+              <i className="social-skeleton-line social-skeleton-action" />
+              <i className="social-skeleton-line social-skeleton-action" />
+            </div>
+          </article>
+        ))}
+      </div>
+    );
     if (!posts.length) return (
       <div className="social-card social-empty">
         <strong>{section === "saved" ? "Ainda não guardaste publicações" : "Ainda não há publicações"}</strong>

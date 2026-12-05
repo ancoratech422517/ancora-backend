@@ -113,6 +113,10 @@ class AssistantAiRouteTests(unittest.TestCase):
         self.assertIn("Inclui sempre um ou dois emojis relevantes", kwargs["json"]["messages"][0]["content"])
         self.assertIn("blocos Markdown delimitados por três crases", kwargs["json"]["messages"][0]["content"])
         self.assertIn("endereço HTTPS completo", kwargs["json"]["messages"][0]["content"])
+        self.assertIn("parágrafos curtos", kwargs["json"]["messages"][0]["content"])
+        self.assertIn("uma lista numerada com uma ação por passo", kwargs["json"]["messages"][0]["content"])
+        self.assertIn("duas ou três frases completas", kwargs["json"]["messages"][0]["content"])
+        self.assertIn("Nunca interrompas uma frase", kwargs["json"]["messages"][0]["content"])
         self.assertEqual(kwargs["json"]["messages"][-1], {"role": "user", "content": "Olá"})
 
     def test_chat_uses_concise_response_settings_in_audio_mode(self):
@@ -149,6 +153,7 @@ class AssistantAiRouteTests(unittest.TestCase):
         request_payload = groq_post.call_args.kwargs["json"]
         self.assertEqual(request_payload["max_completion_tokens"], 360)
         self.assertIn("três frases curtas", request_payload["messages"][0]["content"])
+        self.assertIn("sem títulos ou listas", request_payload["messages"][0]["content"])
 
     def test_chat_rejects_non_boolean_audio_mode(self):
         with (

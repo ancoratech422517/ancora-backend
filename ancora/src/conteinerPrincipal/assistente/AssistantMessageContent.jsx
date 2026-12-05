@@ -49,7 +49,7 @@ const markdownComponents = {
 };
 
 export default function AssistantMessageContent({ text }) {
-  const [isExpanded, setIsExpanded] = useState(false);
+  const [isExpanded, setIsExpanded] = useState(true);
   const isLongTechnicalAnswer = text.length > 1400 || /```[\s\S]{500,}/.test(text);
   const message = (
     <div className="assistantMessageContent">
@@ -67,7 +67,7 @@ export default function AssistantMessageContent({ text }) {
       open={isExpanded}
       onToggle={(event) => setIsExpanded(event.currentTarget.open)}
     >
-      <summary>Resposta técnica extensa · expandir</summary>
+      <summary>{isExpanded ? "Recolher resposta extensa" : "Mostrar resposta extensa"}</summary>
       {isExpanded && message}
     </details>
   );
