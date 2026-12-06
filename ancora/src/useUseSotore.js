@@ -10,8 +10,8 @@ const antiga_url = "https://ancora-backend-09zc.onrender.com"
 const url_local = "http://127.0.0.1:5000"
 const url = (
   import.meta.env.DEV
-    ? url_local || url_local
-    : url_local
+    ? nova_url || nova_url
+    : nova_url
 ).replace(/\/+$/, "")
 
 function aguardarSocketConectado(socket) {
