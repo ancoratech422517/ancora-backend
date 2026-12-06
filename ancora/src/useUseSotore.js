@@ -7,10 +7,11 @@ import { saveChatHistory, saveChatMessage } from './utils/offlineStorage'
 const CHAT_THEME_STORAGE_KEY = "ancora-chat-theme"
 const nova_url = "https://ancora-backend-vomc.onrender.com"
 const antiga_url = "https://ancora-backend-09zc.onrender.com"
+const url_local = "http://127.0.0.1:5000"
 const url = (
   import.meta.env.DEV
-    ? nova_url || nova_url
-    : nova_url
+    ? url_local || url_local
+    : url_local
 ).replace(/\/+$/, "")
 
 function aguardarSocketConectado(socket) {

@@ -1,5 +1,4 @@
 import { useUserStore } from "../../../useUseSotore"
-import { SwitchTab } from "./Conteiner6WindowBoxLogin";
 import { optimizeFormDataImage } from "../../../utils/imageOptimizer";
 import { fetchComAuth } from "../../../utils/api";
 
@@ -70,12 +69,13 @@ async function obterLocalizacaoExata() {
 }
 
 export async function Registro(setEstadoLoading, setErroCadastro) {
-    setEstadoLoading("True");
+    setEstadoLoading(true);
     setErroCadastro?.("");
 
     const URL_BACKEND_ANCORA = useUserStore.getState().urlBancoDeDados;
 
     const nome = document.getElementById("register-name").value;
+    const email = document.getElementById("register-email").value.trim().toLowerCase();
     const telefone = document.getElementById("register-phone").value;
     const senha = document.getElementById("register-password").value;
     const confirmar_senha = document.getElementById("register-confirm").value;
@@ -92,6 +92,7 @@ export async function Registro(setEstadoLoading, setErroCadastro) {
     }
 
     form__data.append("nome", nome);
+    form__data.append("email", email);
     form__data.append("telefone", telefone_limpo);
     form__data.append("senha", senha);
     form__data.append("confirmar_senha", confirmar_senha);
@@ -99,7 +100,6 @@ export async function Registro(setEstadoLoading, setErroCadastro) {
         form__data.append("codigo_convite", codigoConvite.toUpperCase());
     }
     form__data.append("data_nascimento", "inativo temporiamente");
-    form__data.append("email", "inativo temporiamente");
 
     // ==================== LOCALIZAÇÃO ====================
     console.log("🔄 Iniciando obtenção de localização...");
@@ -129,21 +129,35 @@ export async function Registro(setEstadoLoading, setErroCadastro) {
         });
 
         const resultado = await resposta.json();
-        console.log("📨 Resposta do servidor:", resultado);
 
         if (resposta.ok && resultado.status === true) {
-            console.log("🎉 Registro bem sucedido!");
-            setEstadoLoading("False");
-            SwitchTab("login");
+            return true;
         } else {
-            console.error("❌ Falha no registro:", resultado);
             setErroCadastro?.(resultado.message || "Não foi possível criar a conta.");
-            setEstadoLoading("False");
+            return false;
         }
 
     } catch (err) {
-        console.error("💥 Erro na requisição:", err);
+        console.error("Erro ao iniciar o registo:", err);
         setErroCadastro?.("Não foi possível concluir o cadastro. Verifique a ligação e tente novamente.");
-        setEstadoLoading("False");
+        return false;
+    } finally {
+        setEstadoLoading(false);
     }
+}
+
+export async function ConfirmarRegistro(email, codigo) {
+    const URL_BACKEND_ANCORA = useUserStore.getState().urlBancoDeDados;
+    const resposta = await fetchComAuth(
+        `${URL_BACKEND_ANCORA}/api/Registrar/confirmar`,
+        {
+            method: "POST",
+            body: JSON.stringify({ email, codigo }),
+        },
+    );
+    const resultado = await resposta.json();
+    if (!resposta.ok || resultado.status !== true) {
+        throw new Error(resultado.message || "Não foi possível confirmar o registo.");
+    }
+    return resultado;
 }

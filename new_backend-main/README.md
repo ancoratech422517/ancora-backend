@@ -1,5 +1,14 @@
 # Backend
 
+## Confirmação de email e recuperação de senha
+
+Configure o envio SMTP no backend com `SMTP_HOST` (ou `SMTP_SERVER`),
+`SMTP_PORT`, `SMTP_USERNAME` (ou `SMTP_USER`), `SMTP_PASSWORD` e `SMTP_FROM`
+(ou `SMTP_FROM_EMAIL`). O TLS está ativo por padrão;
+para servidores com TLS implícito, use `SMTP_USE_SSL=true` e
+`SMTP_USE_TLS=false`. Os códigos expiram após 10 minutos e têm limite de
+tentativas. A senha de registo e a nova senha devem ter pelo menos 6 caracteres.
+
 ## Redis para mensagens
 
 Configure `REDIS_URL` para uma instância Redis acessível pelo backend. O envio

@@ -17,6 +17,9 @@ PUBLIC_PATHS = {
     "/Login",
     "/refresh",
     "/api/Registrar",
+    "/api/Registrar/confirmar",
+    "/api/auth/password-reset/request",
+    "/api/auth/password-reset/confirm",
     "/webhooks/dizanpay",
 }
 

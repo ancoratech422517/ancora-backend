@@ -2,6 +2,15 @@ from flask import Blueprint, current_app, request, jsonify, make_response
 from service.auth_service import AuthService
 from ancorashield.exceptions import AuthenticationError
 from models.database import Usuario, db
+from service.email_verification import (
+    EmailDeliveryError,
+    VerificationAttemptsExceeded,
+    VerificationError,
+    VerificationRateLimit,
+    send_verification_code,
+    verify_code,
+)
+from service.password_security import hash_password
 from service.security_audit import record_security_event
 from service.refresh_sessions import issue_and_store_refresh_token, rotate_refresh_token
 from service.security_tokens import (
@@ -13,6 +22,91 @@ from service.security_tokens import (
 login_bp = Blueprint("login", __name__)
 
 FRONTEND_URL = "https://ancora-oficial-ao.netlify.app"
+
+
+@login_bp.route("/api/auth/password-reset/request", methods=["POST"])
+def request_password_reset():
+    dados = request.get_json(silent=True)
+    email_value = dados.get("email") if isinstance(dados, dict) else None
+    email = email_value.strip().lower() if isinstance(email_value, str) else ""
+    if not email or len(email) > 254:
+        return jsonify({"status": False, "message": "Informe um email válido."}), 400
+
+    usuario = db.session.query(Usuario.id).filter(
+        db.func.lower(Usuario.email) == email
+    ).first()
+    if usuario:
+        try:
+            send_verification_code(email, "password_reset")
+        except VerificationRateLimit:
+            pass
+        except EmailDeliveryError as error:
+            current_app.logger.warning("Falha ao enviar código de recuperação: %s", error)
+            return jsonify({
+                "status": False,
+                "message": "Não foi possível enviar o código. Tente novamente mais tarde.",
+            }), 503
+        except Exception:
+            current_app.logger.exception("Falha ao iniciar recuperação de senha")
+            return jsonify({
+                "status": False,
+                "message": "Não foi possível enviar o código. Tente novamente mais tarde.",
+            }), 503
+
+    return jsonify({
+        "status": True,
+        "message": "Se existir uma conta com este email, enviaremos um código de confirmação.",
+    }), 200
+
+
+@login_bp.route("/api/auth/password-reset/confirm", methods=["POST"])
+def confirm_password_reset():
+    dados = request.get_json(silent=True)
+    if not isinstance(dados, dict):
+        return jsonify({"status": False, "message": "Dados inválidos."}), 400
+    email_value = dados.get("email")
+    codigo_value = dados.get("codigo")
+    email = email_value.strip().lower() if isinstance(email_value, str) else ""
+    codigo = codigo_value.strip() if isinstance(codigo_value, str) else ""
+    senha = dados.get("senha")
+    if (
+        not isinstance(email, str)
+        or not email
+        or len(email) > 254
+        or not isinstance(codigo, str)
+        or not codigo.isdigit()
+        or len(codigo) != 6
+        or not isinstance(senha, str)
+        or len(senha) < 6
+        or len(senha) > 128
+    ):
+        return jsonify({
+            "status": False,
+            "message": "Informe um código válido e uma senha com pelo menos 6 caracteres.",
+        }), 400
+
+    try:
+        challenge = verify_code(email, "password_reset", codigo)
+        usuario = Usuario.query.filter(
+            db.func.lower(Usuario.email) == email
+        ).first()
+        if not usuario:
+            return jsonify({"status": False, "message": "Código inválido ou expirado."}), 400
+        usuario.senha_hash = hash_password(senha)
+        db.session.delete(challenge)
+        db.session.commit()
+        return jsonify({
+            "status": True,
+            "message": "Senha atualizada. Já pode iniciar sessão.",
+        }), 200
+    except VerificationAttemptsExceeded as error:
+        return jsonify({"status": False, "message": str(error)}), 429
+    except VerificationError as error:
+        return jsonify({"status": False, "message": str(error)}), 400
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception("Falha ao redefinir senha")
+        return jsonify({"status": False, "message": "Não foi possível atualizar a senha."}), 500
 
 
 # =========================

@@ -1,9 +1,21 @@
+import json
+import re
+
 from flask import Blueprint, current_app, request, jsonify
 import cloudinary.uploader
 from service.api_register import register_user
+from service.email_verification import (
+    EmailDeliveryError,
+    VerificationAttemptsExceeded,
+    VerificationError,
+    VerificationRateLimit,
+    send_verification_code,
+    verify_code,
+)
 from service.media_metadata import validate_blurhash
+from service.password_security import hash_password
 from service.upload_validation import upload_size, validate_extension
-from models.database import Usuario
+from models.database import EmailVerificationCode, Usuario, db
 from routes.websocket import socketio
 
 registrar = Blueprint("registrar", __name__)
@@ -11,12 +23,11 @@ registrar = Blueprint("registrar", __name__)
 @registrar.route("/api/Registrar", methods=["POST"])
 def registro():
     try:
-        # Pegar dados do formulário
-        nome = request.form.get("nome")
-        email = request.form.get("email")
+        nome = request.form.get("nome", "").strip()
+        email = request.form.get("email", "").strip().lower()
         senha = request.form.get("senha")
         confirmar_senha = request.form.get("confirmar_senha")
-        telefone = request.form.get("telefone")
+        telefone = request.form.get("telefone", "").strip()
         data_nascimento = request.form.get("data_nascimento")
         continente = request.form.get("continente")
         pais = request.form.get("pais")
@@ -31,16 +42,31 @@ def registro():
         except ValueError as erro:
             return jsonify({"status": "erro", "message": str(erro)}), 400
 
-        if not isinstance(nome, str) or not nome.strip() or len(nome.strip()) > 100:
+        if not nome or len(nome) > 100:
             return jsonify({"status": "erro", "message": "O nome é obrigatório e deve ter até 100 caracteres."}), 400
-        if not isinstance(telefone, str) or not telefone.strip() or len(telefone) > 20:
+        if not telefone or len(telefone) > 20:
             return jsonify({"status": "erro", "message": "O telefone é obrigatório e inválido."}), 400
-        if not isinstance(senha, str) or len(senha) < 12 or len(senha) > 128:
-            return jsonify({"status": "erro", "message": "A senha deve ter entre 12 e 128 caracteres."}), 400
+        if not isinstance(senha, str) or len(senha) < 6 or len(senha) > 128:
+            return jsonify({"status": "erro", "message": "A senha deve ter entre 6 e 128 caracteres."}), 400
         if senha != confirmar_senha:
             return jsonify({"status": "erro", "message": "As senhas não coincidem."}), 400
-        if not isinstance(email, str) or len(email) > 254:
+        if (
+            len(email) > 254
+            or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email)
+        ):
             return jsonify({"status": "erro", "message": "O email é inválido."}), 400
+        if Usuario.query.filter_by(telefone=telefone).first():
+            return jsonify({
+                "status": False,
+                "message": "Este telefone já tem uma conta. Inicie sessão ou use outro número.",
+            }), 409
+        if db.session.query(Usuario.id).filter(
+            db.func.lower(Usuario.email) == email
+        ).first():
+            return jsonify({
+                "status": False,
+                "message": "Este email já está associado a uma conta.",
+            }), 409
 
         # URL da foto (padrão caso não envie foto)
         foto_url = None
@@ -70,28 +96,99 @@ def registro():
                 }), 503
                 
 
-        # Chamar o serviço de registro
-        serviço = register_user()
-        resultado, status_code = serviço.registrar_usuario(
-            nome=nome,
-            telefone=telefone,
-            senha=senha,
-            confirmar_senha=confirmar_senha,
-            email=email,
-            data_nascimento=data_nascimento,
-            foto=foto_url,                    # ← Agora passa a URL do Cloudinary
-            foto_blurhash=foto_blurhash,
-            continente=continente,
-            pais=pais,
-            provincia=provincia,
-            capital=capital,
-            bairro=bairro,
-            codigo_convite=codigo_convite,
+        payload = {
+            "nome": nome,
+            "telefone": telefone,
+            "senha_hash": hash_password(senha),
+            "email": email,
+            "data_nascimento": data_nascimento,
+            "foto": foto_url,
+            "foto_blurhash": foto_blurhash,
+            "continente": continente,
+            "pais": pais,
+            "provincia": provincia,
+            "capital": capital,
+            "bairro": bairro,
+            "codigo_convite": codigo_convite,
+        }
+        send_verification_code(
+            email,
+            "registration",
+            payload=json.dumps(payload),
         )
+        return jsonify({
+            "status": True,
+            "message": "Enviámos um código de confirmação para o seu email.",
+        }), 200
+    except VerificationRateLimit as error:
+        return jsonify({"status": False, "message": str(error)}), 429
+    except EmailDeliveryError as error:
+        return jsonify({"status": False, "message": str(error)}), 503
+    except Exception:
+        current_app.logger.exception("Falha inesperada ao iniciar registo")
+        return jsonify({"status": False, "message": "Não foi possível iniciar o registo."}), 500
 
-        if status_code == 201 and codigo_convite:
+
+@registrar.route("/api/Registrar/confirmar", methods=["POST"])
+def confirmar_registro():
+    try:
+        dados = request.get_json(silent=True)
+        email_value = dados.get("email") if isinstance(dados, dict) else None
+        codigo_value = dados.get("codigo") if isinstance(dados, dict) else None
+        email = email_value.strip().lower() if isinstance(email_value, str) else ""
+        codigo = codigo_value.strip() if isinstance(codigo_value, str) else ""
+        if (
+            not email
+            or len(email) > 254
+            or not re.fullmatch(r"\d{6}", codigo)
+        ):
+            return jsonify({"status": False, "message": "Email ou código inválido."}), 400
+
+        desafio = verify_code(email, "registration", codigo)
+        try:
+            payload = json.loads(desafio.payload or "")
+        except (TypeError, ValueError):
+            current_app.logger.error("Dados pendentes de registo inválidos para %s", email)
+            return jsonify({"status": False, "message": "Não foi possível confirmar o registo."}), 500
+        if not isinstance(payload, dict) or payload.get("email") != email:
+            return jsonify({"status": False, "message": "Não foi possível confirmar o registo."}), 500
+        if db.session.query(Usuario.id).filter(
+            db.func.lower(Usuario.email) == email
+        ).first():
+            return jsonify({
+                "status": False,
+                "message": "Este email já está associado a uma conta.",
+            }), 409
+
+        resultado, status_code = register_user().registrar_usuario(
+            nome=payload["nome"],
+            telefone=payload["telefone"],
+            email=payload["email"],
+            data_nascimento=payload["data_nascimento"],
+            foto=payload["foto"],
+            foto_blurhash=payload["foto_blurhash"],
+            continente=payload["continente"],
+            pais=payload["pais"],
+            provincia=payload["provincia"],
+            capital=payload["capital"],
+            bairro=payload["bairro"],
+            codigo_convite=payload["codigo_convite"],
+            senha_hash=payload["senha_hash"],
+        )
+        if status_code != 201:
+            return jsonify(resultado), status_code
+
+        challenge = EmailVerificationCode.query.filter_by(
+            email=email,
+            purpose="registration",
+        ).first()
+        if challenge:
+            db.session.delete(challenge)
+            db.session.commit()
+
+        if payload.get("codigo_convite"):
             convidador = Usuario.query.filter_by(
-                codigo_convite=codigo_convite.strip().upper()
+                codigo_convite=payload["codigo_convite"].strip().upper()
             ).first()
             if convidador:
                 try:
@@ -107,8 +204,14 @@ def registro():
                         convidador.id,
                     )
 
-        return jsonify(resultado), status_code
-
+        return jsonify({
+            "status": True,
+            "message": "Email confirmado. A sua conta foi criada.",
+        }), 201
+    except VerificationAttemptsExceeded as error:
+        return jsonify({"status": False, "message": str(error)}), 429
+    except VerificationError as error:
+        return jsonify({"status": False, "message": str(error)}), 400
     except Exception:
-        current_app.logger.exception("Falha inesperada no registo de utilizador")
-        return jsonify({"status": "erro", "message": "Não foi possível concluir o registo."}), 500
+        current_app.logger.exception("Falha inesperada ao confirmar registo")
+        return jsonify({"status": False, "message": "Não foi possível confirmar o registo."}), 500

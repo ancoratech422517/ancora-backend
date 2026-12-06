@@ -42,6 +42,24 @@ class Usuario(db.Model):
     chave_publica = db.Column(db.Text, nullable=True) 
     data_criacao = db.Column(db.DateTime, default=datetime.utcnow, server_default=db.func.current_timestamp())
 
+
+class EmailVerificationCode(db.Model):
+    __tablename__ = "email_verification_codes"
+    __table_args__ = (
+        db.UniqueConstraint("email", "purpose", name="uq_email_verification_email_purpose"),
+        db.Index("ix_email_verification_expires_at", "expires_at"),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    email = db.Column(db.String(254), nullable=False)
+    purpose = db.Column(db.String(32), nullable=False)
+    code_digest = db.Column(db.String(64), nullable=False)
+    payload = db.Column(db.Text, nullable=True)
+    attempts = db.Column(db.Integer, nullable=False, default=0)
+    created_at = db.Column(db.DateTime, nullable=False)
+    expires_at = db.Column(db.DateTime, nullable=False)
+
+
 class Amizade(db.Model):
     __tablename__ = 'amizades'
     id = db.Column(db.Integer, primary_key=True)

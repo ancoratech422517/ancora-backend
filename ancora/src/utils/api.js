@@ -86,6 +86,9 @@ function isPublicBackendRequest(url) {
     path.toLowerCase() === "/login" ||
     path === "/refresh" ||
     path === "/api/Registrar" ||
+    path === "/api/Registrar/confirmar" ||
+    path === "/api/auth/password-reset/request" ||
+    path === "/api/auth/password-reset/confirm" ||
     path.startsWith("/api/crm/public/")
   )
 }

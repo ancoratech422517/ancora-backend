@@ -10,6 +10,7 @@ from routes.api_me import login_bp
 from routes.api_register import registrar
 from service.database_schema import ensure_columns
 from service.api_register import models
+from service.email_verification import _send_email
 from service.password_security import hash_password
 from service.security_tokens import access_token_manager, protect_private_routes
 from tests.security_test_utils import configure_test_security
@@ -44,20 +45,28 @@ class RegistrationLoginTests(unittest.TestCase):
         self.audit_directory.cleanup()
 
     def test_registered_user_can_log_in_without_avatar_using_formatted_phone(self):
-        registration = self.client.post(
-            "/api/Registrar",
-            data={
-                "nome": "Conta de teste",
-                "telefone": "244923456789",
-                "senha": "senha-segura-123",
-                "confirmar_senha": "senha-segura-123",
-                "email": "teste@example.test",
-                "data_nascimento": "inativo temporiamente",
-            },
-        )
+        with patch("service.email_verification._send_email") as send_email:
+            registration = self.client.post(
+                "/api/Registrar",
+                data={
+                    "nome": "Conta de teste",
+                    "telefone": "244923456789",
+                    "senha": "senha-segura-123",
+                    "confirmar_senha": "senha-segura-123",
+                    "email": "teste@example.test",
+                    "data_nascimento": "inativo temporiamente",
+                },
+            )
+            code = send_email.call_args.args[2]
+            confirmation = self.client.post(
+                "/api/Registrar/confirmar",
+                json={"email": "teste@example.test", "codigo": code},
+            )
 
-        self.assertEqual(registration.status_code, 201)
+        self.assertEqual(registration.status_code, 200)
         self.assertIs(registration.get_json()["status"], True)
+        self.assertEqual(confirmation.status_code, 201)
+        self.assertIs(confirmation.get_json()["status"], True)
 
         with self.app.app_context():
             with db.engine.begin() as connection:
@@ -107,6 +116,7 @@ class RegistrationLoginTests(unittest.TestCase):
                 senha_hash=generate_password_hash("senha-legada-123"),
                 email="legada@example.test",
                 data_nascimento="1990-01-01",
+                codigo_convite="TESTLEGACY000001",
             )
             db.session.add(usuario)
             db.session.commit()
@@ -132,6 +142,7 @@ class RegistrationLoginTests(unittest.TestCase):
                 senha_hash=hash_password("senha"),
                 email="sessao@example.test",
                 data_nascimento="1990-01-01",
+                codigo_convite="TESTSESSION00001",
             )
             db.session.add(usuario)
             db.session.commit()
@@ -179,8 +190,8 @@ class RegistrationLoginTests(unittest.TestCase):
         self.assertEqual(rejected_origin.status_code, 403)
 
     def test_database_registration_failure_is_not_reported_as_success(self):
-        with patch.object(models, "registrar_user_in_db", return_value=({"erro": "falha"}, 500)):
-            response = self.client.post(
+        with patch("service.email_verification._send_email") as send_email:
+            registration = self.client.post(
                 "/api/Registrar",
                 data={
                     "nome": "Conta sem gravação",
@@ -191,9 +202,110 @@ class RegistrationLoginTests(unittest.TestCase):
                     "data_nascimento": "inativo temporiamente",
                 },
             )
+            code = send_email.call_args.args[2]
+            with patch.object(
+                models,
+                "registrar_user_in_db",
+                return_value=({"erro": "falha"}, 500),
+            ):
+                response = self.client.post(
+                    "/api/Registrar/confirmar",
+                    json={"email": "sem-gravacao@example.test", "codigo": code},
+                )
 
+        self.assertEqual(registration.status_code, 200)
         self.assertEqual(response.status_code, 500)
         self.assertIs(response.get_json()["status"], False)
+
+    def test_registration_rejects_password_shorter_than_six_characters(self):
+        response = self.client.post(
+            "/api/Registrar",
+            data={
+                "nome": "Conta inválida",
+                "telefone": "244923456789",
+                "senha": "12345",
+                "confirmar_senha": "12345",
+                "email": "curta@example.test",
+                "data_nascimento": "inativo temporiamente",
+            },
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("6", response.get_json()["message"])
+
+    def test_email_code_resets_password_and_allows_login(self):
+        with self.app.app_context():
+            usuario = Usuario(
+                nome="Conta de recuperação",
+                telefone="244923456789",
+                senha_hash=hash_password("senha-antiga"),
+                email="recuperar@example.test",
+                data_nascimento="1990-01-01",
+                codigo_convite="TESTRESET0000001",
+            )
+            db.session.add(usuario)
+            db.session.commit()
+
+        with patch("service.email_verification._send_email") as send_email:
+            request_code = self.client.post(
+                "/api/auth/password-reset/request",
+                json={"email": "recuperar@example.test"},
+            )
+            code = send_email.call_args.args[2]
+            reset = self.client.post(
+                "/api/auth/password-reset/confirm",
+                json={
+                    "email": "recuperar@example.test",
+                    "codigo": code,
+                    "senha": "nova123",
+                },
+            )
+
+        self.assertEqual(request_code.status_code, 200)
+        self.assertEqual(reset.status_code, 200)
+        login = self.client.post(
+            "/Login",
+            json={"telefone": "244923456789", "senha": "nova123"},
+        )
+        self.assertEqual(login.status_code, 200)
+
+    def test_unknown_reset_email_returns_generic_response_without_sending_code(self):
+        with patch("service.email_verification._send_email") as send_email:
+            response = self.client.post(
+                "/api/auth/password-reset/request",
+                json={"email": "ausente@example.test"},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIs(response.get_json()["status"], True)
+        send_email.assert_not_called()
+
+    def test_brevo_environment_variable_names_are_supported(self):
+        smtp_variables = {
+            "SMTP_SERVER": "smtp.example.test",
+            "SMTP_PORT": "587",
+            "SMTP_USER": "mailer@example.test",
+            "SMTP_PASSWORD": "test-key-not-real",
+            "SMTP_USE_TLS": "True",
+            "SMTP_USE_SSL": "False",
+            "SMTP_FROM_EMAIL": "mailer@example.test",
+        }
+        with patch.dict("os.environ", smtp_variables, clear=True):
+            with patch("service.email_verification.smtplib.SMTP") as smtp_factory:
+                _send_email("recipient@example.test", "registration", "123456")
+
+        smtp_factory.assert_called_once_with(
+            "smtp.example.test",
+            587,
+            timeout=10,
+        )
+        smtp = smtp_factory.return_value.__enter__.return_value
+        smtp.starttls.assert_called_once_with()
+        smtp.login.assert_called_once_with(
+            "mailer@example.test",
+            "test-key-not-real",
+        )
+        smtp.send_message.assert_called_once()
 
 
 if __name__ == "__main__":

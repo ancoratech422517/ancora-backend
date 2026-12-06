@@ -18,6 +18,7 @@
             overflow: hidden;
             overflow-y: scroll;
             scrollbar-width: none;
+            position: relative;
             
         }
         .Conteiner_form_Icone_ancora{
@@ -283,6 +284,53 @@
             color: var(--primary-dark);
         }
 
+        .auth-link-button,
+        .auth-secondary-button {
+            border: 0;
+            padding: 0;
+            background: none;
+            font: inherit;
+            cursor: pointer;
+        }
+
+        .auth-secondary-button {
+            display: block;
+            margin: 14px auto 0;
+            color: var(--primary-dark);
+            font-size: 13px;
+        }
+
+        .auth-feedback,
+        .auth-step-description {
+            color: #37514c;
+            font-size: 13px;
+            line-height: 1.5;
+            margin: 0 0 14px;
+        }
+
+        .auth-feedback {
+            width: min(70%, 520px);
+            padding: 10px 14px;
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            background: var(--surface);
+        }
+
+        .auth-form-title {
+            margin: 0 0 18px;
+            color: var(--text-primary);
+        }
+
+        .auth-loading-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 2147483647;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(255, 255, 255, 0.88);
+        }
+
      .btn-submit {
             width: 100%;
             height: 7vh;
@@ -383,6 +431,9 @@
             }
             .form-input{
                 min-height: 50px;
+            }
+            .auth-feedback{
+                width: 90%;
             }
             .btn-submit{
                 min-height: 50px;

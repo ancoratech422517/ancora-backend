@@ -17,17 +17,18 @@ class register_user():
                           provincia = None,
                           capital = None,
                           bairro = None,
-                          codigo_convite = None
+                          codigo_convite = None,
+                          senha_hash = None
                           ):
         telefone = normalizar_telefone(telefone)
 
-        if not senha:
+        if senha_hash is None and not senha:
             return {"status": False, "message": "Senha inválida."}, 400
-        elif len(senha) < 12:
-            return {"status": False, "message": "A senha deve ter pelo menos 12 caracteres."}, 400
-        elif len(senha) > 128:
+        elif senha_hash is None and len(senha) < 6:
+            return {"status": False, "message": "A senha deve ter pelo menos 6 caracteres."}, 400
+        elif senha_hash is None and len(senha) > 128:
             return {"status": False, "message": "A senha excede o tamanho permitido."}, 400
-        elif senha != confirmar_senha:
+        elif senha_hash is None and senha != confirmar_senha:
             return {"status": False, "message": "As senhas não coincidem."}, 400
         elif not nome:
             return {"status": False, "message": "O nome é obrigatório."}, 400
@@ -50,6 +51,7 @@ class register_user():
                 "bairro":bairro
             }
             dados["codigo_convite"] = codigo_convite
+            dados["senha_hash"] = senha_hash
             resultado, status_code = models.registrar_user_in_db(**dados)
             if status_code != 201:
                 return {

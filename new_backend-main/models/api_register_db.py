@@ -19,7 +19,7 @@ def _is_duplicate_phone_error(error):
 
 
 class RegisterService:
-    def registrar_user_in_db(self, nome, telefone, senha , email , data_nascimento , foto_usuario , foto_usuario_blurhash=None , continente=None , pais=None , provincia=None , capital=None , bairro=None, codigo_convite=None):
+    def registrar_user_in_db(self, nome, telefone, senha, email, data_nascimento, foto_usuario, foto_usuario_blurhash=None, continente=None, pais=None, provincia=None, capital=None, bairro=None, codigo_convite=None, senha_hash=None):
 
         if not isinstance(telefone, str) or not telefone or len(telefone) > 20:
             return {"erro": "O telefone é inválido."}, 400
@@ -59,7 +59,7 @@ class RegisterService:
         ).decode('utf-8')
 
         # 3. Criar o Hash da Senha (Criptografia Simétrica de via única)
-        senha_protegida = hash_password(senha)
+        senha_protegida = senha_hash or hash_password(senha)
         codigo_usuario = gerar_codigo_convite()
         while Usuario.query.filter_by(codigo_convite=codigo_usuario).first():
             codigo_usuario = gerar_codigo_convite()
