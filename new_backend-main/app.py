@@ -26,6 +26,13 @@ from flask_talisman import Talisman
 from flask_migrate import Migrate
 import cloudinary
 import cloudinary.uploader
+
+from service.email_verification import smtp_is_configured
+
+if not smtp_is_configured():
+    print("⚠️ SMTP não configurado — os emails de confirmação não serão enviados.")
+else:
+    print("✅ Configuração SMTP encontrada.")
 # ===================== CLOUDINARY =====================
 # ===================== CLOUDINARY - FIX AGRESSIVO =====================
 import sys

@@ -1,47 +1,36 @@
 import { useEffect, useState } from "react";
-import { useUserStore } from "../useUseSotore";
-import { getOutboxEntries } from "../utils/offlineStorage";
 
 export default function OfflineSyncIndicator() {
-  const userId = useUserStore((state) => state.dadosUsuario?.id);
   const [online, setOnline] = useState(navigator.onLine);
-  const [entries, setEntries] = useState([]);
+  const [notice, setNotice] = useState("");
 
   useEffect(() => {
     const refresh = () => {
       setOnline(navigator.onLine);
-      if (userId == null) {
-        setEntries([]);
-        return;
-      }
-      getOutboxEntries(userId)
-        .then(setEntries)
-        .catch((error) => console.error("Não foi possível consultar a fila offline:", error));
+    };
+    const showOfflineNotice = (event) => {
+      setNotice(event.detail || "Você está offline. Esta ação precisa de ligação à internet.");
+      window.setTimeout(() => setNotice(""), 3500);
     };
     window.addEventListener("online", refresh);
     window.addEventListener("offline", refresh);
-    window.addEventListener("ancora:offline-storage-change", refresh);
+    window.addEventListener("ancora:offline-request", showOfflineNotice);
     refresh();
     return () => {
       window.removeEventListener("online", refresh);
       window.removeEventListener("offline", refresh);
-      window.removeEventListener("ancora:offline-storage-change", refresh);
+      window.removeEventListener("ancora:offline-request", showOfflineNotice);
     };
-  }, [userId]);
+  }, []);
 
-  const pendingCount = entries.filter((entry) => entry.status !== "failed").length;
-  const failedCount = entries.filter((entry) => entry.status === "failed").length;
-  if (online && pendingCount === 0 && failedCount === 0) return null;
+  if (online && !notice) return null;
 
-  const label = !online
-    ? `Sem ligação${pendingCount ? ` · ${pendingCount} ação(ões) na fila` : ""}`
-    : `${pendingCount} ação(ões) a sincronizar${failedCount ? ` · ${failedCount} com erro` : ""}`;
+  const label = notice || "Sem ligação";
 
   return (
     <div
       role="status"
       aria-live="polite"
-      title={failedCount ? entries.find((entry) => entry.status === "failed")?.lastError : undefined}
       style={{
         position: "fixed",
         zIndex: 100000,
@@ -51,7 +40,7 @@ export default function OfflineSyncIndicator() {
         maxWidth: "calc(100vw - 24px)",
         padding: "9px 14px",
         borderRadius: 999,
-        background: failedCount ? "var(--danger, #b42318)" : "var(--teal-700, #006b68)",
+        background: "var(--teal-700, #006b68)",
         color: "var(--text-on-primary, #fff)",
         boxShadow: "0 4px 16px rgba(0,0,0,.2)",
         fontSize: 13,

@@ -15,8 +15,8 @@
             justify-content: center;
             padding: 6%;
             gap: 10px;
-            overflow: hidden;
-            overflow-y: scroll;
+            overflow-x: hidden;
+            overflow-y: auto;
             scrollbar-width: none;
             position: relative;
             
@@ -34,7 +34,7 @@
         .form{
             background-color: transparent;
             width: 70%;
-            height: 70%;
+            height: auto;
             box-shadow: none;
         }
         .form:hover{
@@ -404,6 +404,11 @@
             }
         }
         @media (max-width: 880px) {
+            .container_form {
+                justify-content: flex-start;
+                padding-top: 24px;
+                padding-bottom: 24px;
+            }
         .input-row {
                 grid-template-columns: 1fr;
                 gap: 0;
@@ -421,6 +426,7 @@
             }
             .form{
                 width: 90%;
+                flex: 0 0 auto;
             }
             .tabs{
                 width: 90%;

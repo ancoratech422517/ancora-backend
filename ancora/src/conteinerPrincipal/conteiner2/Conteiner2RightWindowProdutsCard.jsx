@@ -7,6 +7,7 @@ import { Sistema_de_adoro_dinamico } from "./js/ConteinerSistemaAdoro";
 // Importamos uma imagem padrão caso o produto não tenha foto
 import ImageDefault from "../../assets/image_card.png";
 import CachedImage from "../../components/CachedImage";
+import optimizedCloudinaryImageUrl from "../../utils/optimizedCloudinaryImageUrl";
 
 export default function Conteiner2RightWindowProdutsCard({ dados }) {
     // Adicionei TodosProdutos aqui para monitorar a Store global
@@ -43,15 +44,18 @@ export default function Conteiner2RightWindowProdutsCard({ dados }) {
         return (valor_quantidade_adoro)
     }
     const getUrlVideo = (url) => {
-      if (!url) return "";
+      if (typeof url !== "string" || !url.trim()) return "";
+      if (["none", "null", "undefined"].includes(url.trim().toLowerCase())) return "";
         // Verifica se a URL já começa com http ou https
         const isUrlCompleta = url.startsWith("http://") || url.startsWith("https://");
         
-        return isUrlCompleta ? url : `${urlBancoDeDados}/${url}`;
+        return isUrlCompleta
+            ? url
+            : `${urlBancoDeDados.replace(/\/+$/, "")}/${url.replace(/^\/+/, "")}`;
       };
 
 
-    const urlImagem = getUrlVideo(dados.url_imagem_produto) || ImageDefault;
+    const urlImagem = optimizedCloudinaryImageUrl(getUrlVideo(dados.url_imagem_produto) || ImageDefault);
 
     let valor = "none"
     if(dados.foto_vendedor !== "none"){
@@ -100,6 +104,7 @@ export default function Conteiner2RightWindowProdutsCard({ dados }) {
             <div className="ImageCard">
                 <CachedImage
                     src={urlImagem}
+                    fallbackSrc={ImageDefault}
                     blurHash={dados.url_imagem_produto_blurhash}
                     alt={dados.nome_produto}
                     loading="lazy"
@@ -107,6 +112,9 @@ export default function Conteiner2RightWindowProdutsCard({ dados }) {
             </div>
             <div className="dadosCard">
                 <li>{dados.tipo_produto || "Geral"}</li>
+                {dados.quantidade_estoque != null && (
+                    <li>Disponível: {new Intl.NumberFormat("pt-AO").format(Number(dados.quantidade_estoque))} un.</li>
+                )}
                 
                 <b>{dados.nome_produto}</b>
                 <li className="dadosCardLiDescricao">

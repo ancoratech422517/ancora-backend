@@ -21,6 +21,7 @@ import { getInitialTheme } from './utils/theme'
 import { preparePrivateMediaStorage } from './utils/privateMediaStorage'
 import ContainerLoading from './components/ContainerLoading'
 import { ASSISTANT_CHAT_TYPE } from './conteinerPrincipal/assistente/assistantConfig'
+import OfflineSyncIndicator from './components/OfflineSyncIndicator'
 
 class ConteinerRenderErrorBoundary extends Component {
   state = { error: null }
@@ -248,7 +249,12 @@ function App() {
       }
       const returnToWallet = new URLSearchParams(window.location.search).get("wallet_return") === "1"
       const cachedUser = useUserStore.getState().dadosUsuario
-      setAtivar(cachedUser?.id ? "conteiner1" : "conteiner6")
+      if (!cachedUser?.id) setAtivar("conteiner6")
+
+      if (!navigator.onLine && cachedUser?.id) {
+        setSessaoInicializada(true)
+        return
+      }
 
       try {
         console.log("🔍 Verificando sessão...")
@@ -317,6 +323,7 @@ function App() {
       }
       style={chatThemePalette?.style}
     >
+      <OfflineSyncIndicator />
       {containerAtual !== "conteiner6" && !academyActive && !walletActive && (
         <MenuConteinerLeft ativarConteiner={navegarParaConteiner} setDadosUsuario={setDados} />
       )}

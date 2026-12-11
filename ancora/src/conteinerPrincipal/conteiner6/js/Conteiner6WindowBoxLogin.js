@@ -69,7 +69,9 @@ export async function Login(ativarConteiner, setDados, setErro) {
         
     } catch (err) {
         console.error("Erro de conexão:", err)
-        alert("Erro de conexão com servidor",err)
+        setErro(navigator.onLine
+            ? "Erro de conexão com o servidor. Tente novamente."
+            : "Você está offline. Conecte-se à internet para iniciar sessão.")
     }
 }
 

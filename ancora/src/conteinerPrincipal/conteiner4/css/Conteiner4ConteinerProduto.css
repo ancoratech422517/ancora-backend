@@ -672,3 +672,586 @@
         color: var(--text-primary);
     }
 }
+
+.produto-menu-cabecalho {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 14px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+}
+
+.produto-menu-cabecalho .produto-menu {
+    flex: 1;
+    min-width: 0;
+    padding-bottom: 0;
+    border-bottom: 0;
+}
+
+.produto-importar-pdf {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 38px;
+    padding: 0 14px;
+    border: 1px solid color-mix(in srgb, var(--product-dark) 25%, var(--border));
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--product-soft) 75%, var(--surface));
+    color: var(--product-dark);
+    font: 700 12px 'DM Sans', sans-serif;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: transform .2s ease, box-shadow .2s ease, background .2s ease;
+}
+
+.produto-importar-pdf:hover {
+    transform: translateY(-1px);
+    background: var(--product-soft);
+    box-shadow: 0 8px 18px color-mix(in srgb, var(--product-dark) 12%, transparent);
+}
+
+.produto-importar-pdf:focus-visible,
+.produto-pdf-dialog button:focus-visible,
+.produto-pdf-form input:focus-visible,
+.produto-pdf-dropzone:focus-within {
+    outline: 3px solid color-mix(in srgb, var(--product-accent) 45%, transparent);
+    outline-offset: 3px;
+}
+
+.produto-pdf-overlay,
+.produto-pdf-loading {
+    position: fixed;
+    z-index: 1000000000000000000;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 22px;
+    background: color-mix(in srgb, #091b25 64%, transparent);
+    backdrop-filter: blur(9px);
+    animation: produto-pdf-fade-in .2s ease-out;
+}
+
+.produto-pdf-dialog {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    width: min(940px, 100%);
+    max-height: min(88vh, 900px);
+    overflow: hidden;
+    border: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+    border-radius: 24px;
+    background: var(--surface);
+    color: var(--text-primary);
+    box-shadow: 0 28px 90px rgba(0, 0, 0, .28);
+    animation: produto-pdf-dialog-in .3s cubic-bezier(.2, .8, .2, 1);
+}
+
+.produto-pdf-fechar {
+    position: absolute;
+    z-index: 1;
+    top: 16px;
+    right: 16px;
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    background: var(--surface);
+    color: var(--text-muted);
+    cursor: pointer;
+}
+
+.produto-pdf-fechar:hover {
+    color: var(--text-primary);
+    background: var(--product-soft);
+}
+
+.produto-pdf-cabecalho {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 30px 64px 24px 30px;
+    background:
+        radial-gradient(ellipse at 12% 0%, color-mix(in srgb, var(--product-accent) 17%, transparent), transparent 58%),
+        var(--surface);
+    border-bottom: 1px solid var(--border);
+}
+
+.produto-pdf-icon,
+.produto-pdf-upload-icon,
+.produto-pdf-sucesso-icone {
+    display: grid;
+    flex: 0 0 auto;
+    place-items: center;
+    width: 52px;
+    height: 52px;
+    border-radius: 16px;
+    background: var(--product-soft);
+    color: var(--product-dark);
+}
+
+.produto-pdf-eyebrow {
+    margin: 0 0 5px;
+    color: var(--product-dark);
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: .12em;
+}
+
+.produto-pdf-cabecalho h2,
+.produto-pdf-sucesso h2 {
+    margin: 0;
+    color: var(--text-primary);
+    font-size: clamp(20px, 3vw, 27px);
+    letter-spacing: -.035em;
+}
+
+.produto-pdf-cabecalho p:last-child {
+    margin: 6px 0 0;
+    color: var(--text-muted);
+    font-size: 13px;
+}
+
+.produto-pdf-form {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    padding: 30px;
+}
+
+.produto-pdf-dropzone {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 214px;
+    padding: 24px;
+    border: 1.5px dashed color-mix(in srgb, var(--product-dark) 40%, var(--border));
+    border-radius: 20px;
+    background: color-mix(in srgb, var(--product-soft) 38%, var(--surface));
+    cursor: pointer;
+    transition: background .2s ease, border-color .2s ease, transform .2s ease;
+}
+
+.produto-pdf-dropzone:hover {
+    transform: translateY(-2px);
+    border-color: var(--product-dark);
+    background: var(--product-soft);
+}
+
+.produto-pdf-upload-icon {
+    width: 60px;
+    height: 60px;
+    margin-bottom: 4px;
+    border-radius: 18px;
+}
+
+.produto-pdf-dropzone strong {
+    max-width: 100%;
+    overflow: hidden;
+    color: var(--text-primary);
+    font-size: 15px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.produto-pdf-dropzone span:last-child,
+.produto-pdf-ajuda {
+    color: var(--text-muted);
+    font-size: 12px;
+}
+
+.produto-pdf-form input[type="file"] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    clip-path: inset(50%);
+}
+
+.produto-pdf-ajuda {
+    margin: 0;
+    text-align: center;
+    line-height: 1.5;
+}
+
+.produto-pdf-confirmar,
+.produto-pdf-cancelar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 46px;
+    padding: 0 20px;
+    border: 1px solid transparent;
+    border-radius: 13px;
+    font: 700 13px 'DM Sans', sans-serif;
+    cursor: pointer;
+    transition: transform .2s ease, box-shadow .2s ease, opacity .2s ease;
+}
+
+.produto-pdf-confirmar {
+    background: var(--product-dark);
+    color: var(--chat-tooltip-text, #fff);
+    box-shadow: 0 8px 20px color-mix(in srgb, var(--product-dark) 23%, transparent);
+}
+
+.produto-pdf-confirmar:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 11px 24px color-mix(in srgb, var(--product-dark) 30%, transparent);
+}
+
+.produto-pdf-cancelar {
+    border-color: var(--border);
+    background: var(--surface);
+    color: var(--text-secondary);
+}
+
+.produto-pdf-cancelar:hover:not(:disabled) {
+    background: var(--product-soft);
+}
+
+.produto-pdf-dialog button:disabled {
+    opacity: .55;
+    cursor: not-allowed;
+}
+
+.produto-pdf-erro {
+    width: 100%;
+    margin: 0;
+    padding: 10px 12px;
+    border: 1px solid color-mix(in srgb, #dc4a4a 25%, transparent);
+    border-radius: 10px;
+    background: color-mix(in srgb, #dc4a4a 8%, var(--surface));
+    color: #b4232e;
+    font-size: 13px;
+    text-align: left;
+}
+
+.produto-pdf-grade {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 14px;
+    min-height: 0;
+    padding: 22px 26px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.produto-pdf-card {
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: color-mix(in srgb, var(--surface) 92%, var(--product-soft));
+    box-shadow: 0 5px 16px rgba(14, 43, 52, .05);
+    animation: produto-pdf-card-in .35s both;
+}
+
+.produto-pdf-card:nth-child(2n) { animation-delay: .04s; }
+.produto-pdf-card:nth-child(3n) { animation-delay: .08s; }
+
+.produto-pdf-card img {
+    display: block;
+    width: 100%;
+    height: 154px;
+    object-fit: cover;
+    background: var(--product-soft);
+}
+
+.produto-pdf-card-conteudo {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 7px;
+    padding: 14px;
+}
+
+.produto-pdf-card-etiquetas {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 7px;
+    width: 100%;
+}
+
+.produto-pdf-card-tipo {
+    max-width: 100%;
+    padding: 4px 8px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--product-soft);
+    color: var(--product-dark);
+    font-size: 10px;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.produto-pdf-card-quantidade {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex: 0 0 auto;
+    color: var(--text-muted);
+    font-size: 10px;
+    font-weight: 700;
+}
+
+.produto-pdf-card h3 {
+    display: -webkit-box;
+    margin: 0;
+    overflow: hidden;
+    color: var(--text-primary);
+    font-size: 14px;
+    line-height: 1.35;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+.produto-pdf-card p {
+    display: -webkit-box;
+    min-height: 36px;
+    margin: 0;
+    overflow: hidden;
+    color: var(--text-muted);
+    font-size: 11px;
+    line-height: 1.5;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+.produto-pdf-card p.produto-pdf-card-detalhes {
+    min-height: 0;
+    color: var(--text-secondary);
+    font-size: 10px;
+    -webkit-line-clamp: 1;
+}
+
+.produto-pdf-card-precos {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 5px 8px;
+    width: 100%;
+    margin-top: 2px;
+}
+
+.produto-pdf-card-precos > span {
+    color: var(--text-muted);
+    font-size: 10px;
+    text-decoration: line-through;
+}
+
+.produto-pdf-card-precos strong {
+    margin-top: 2px;
+    color: var(--product-dark);
+    font-size: 14px;
+}
+
+.produto-pdf-card-precos small {
+    padding: 2px 5px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--product-accent) 15%, var(--surface));
+    color: var(--product-dark);
+    font-size: 9px;
+    font-weight: 800;
+}
+
+.produto-pdf-acoes {
+    display: flex;
+    flex: 0 0 auto;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 16px 26px 22px;
+    border-top: 1px solid var(--border);
+}
+
+.produto-pdf-sucesso {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 64px 24px;
+    text-align: center;
+}
+
+.produto-pdf-sucesso-icone {
+    width: 62px;
+    height: 62px;
+    border-radius: 20px;
+    animation: produto-pdf-success-pop .5s cubic-bezier(.2, .8, .2, 1);
+}
+
+.produto-pdf-sucesso p {
+    margin: 0 0 8px;
+    color: var(--text-muted);
+    font-size: 14px;
+}
+
+.produto-pdf-loading {
+    z-index: 1000000000000000001;
+}
+
+.produto-pdf-loading-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: min(360px, 100%);
+    gap: 10px;
+    padding: 32px 28px;
+    border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+    border-radius: 24px;
+    background: var(--surface);
+    color: var(--text-primary);
+    text-align: center;
+    box-shadow: 0 25px 80px rgba(0, 0, 0, .25);
+}
+
+.produto-pdf-cart-track {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 136px;
+    height: 60px;
+    margin-bottom: 5px;
+    color: var(--product-dark);
+}
+
+.produto-pdf-cart {
+    position: absolute;
+    left: 0;
+    animation: produto-pdf-cart-drive 1.5s ease-in-out infinite;
+}
+
+.produto-pdf-cart-track i {
+    position: absolute;
+    right: 4px;
+    bottom: 13px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--product-accent);
+    opacity: 0;
+    animation: produto-pdf-cart-trail 1.5s ease-out infinite;
+}
+
+.produto-pdf-cart-track i:nth-child(2) { right: 22px; animation-delay: .18s; }
+.produto-pdf-cart-track i:nth-child(3) { right: 40px; animation-delay: .36s; }
+
+.produto-pdf-spinner {
+    color: var(--product-dark);
+    animation: produto-pdf-spin 1s linear infinite;
+}
+
+.produto-pdf-loading-card strong {
+    margin-top: 3px;
+    font-size: 16px;
+}
+
+.produto-pdf-loading-card > span {
+    color: var(--text-muted);
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+@keyframes produto-pdf-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes produto-pdf-dialog-in { from { opacity: 0; transform: translateY(14px) scale(.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes produto-pdf-card-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes produto-pdf-cart-drive { 0%, 100% { transform: translateX(0) rotate(0); } 50% { transform: translateX(78px) rotate(-4deg); } }
+@keyframes produto-pdf-cart-trail { 10% { opacity: .8; transform: scale(1); } 70%, 100% { opacity: 0; transform: translateX(-24px) scale(.45); } }
+@keyframes produto-pdf-spin { to { transform: rotate(360deg); } }
+@keyframes produto-pdf-success-pop { from { opacity: 0; transform: scale(.65) rotate(-8deg); } to { opacity: 1; transform: scale(1) rotate(0); } }
+
+@media (max-width: 700px) {
+    .produto-menu-cabecalho {
+        align-items: stretch;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .produto-importar-pdf {
+        min-height: 42px;
+    }
+
+    .produto-pdf-overlay,
+    .produto-pdf-loading {
+        padding: 10px;
+    }
+
+    .produto-pdf-dialog {
+        max-height: 94vh;
+        border-radius: 19px;
+    }
+
+    .produto-pdf-cabecalho {
+        gap: 12px;
+        padding: 24px 52px 18px 18px;
+    }
+
+    .produto-pdf-icon {
+        width: 44px;
+        height: 44px;
+    }
+
+    .produto-pdf-cabecalho p:last-child {
+        font-size: 11px;
+        line-height: 1.45;
+    }
+
+    .produto-pdf-form {
+        padding: 18px;
+    }
+
+    .produto-pdf-dropzone {
+        min-height: 176px;
+    }
+
+    .produto-pdf-grade {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 9px;
+        padding: 14px;
+    }
+
+    .produto-pdf-card img {
+        height: 112px;
+    }
+
+    .produto-pdf-card-conteudo {
+        gap: 5px;
+        padding: 10px;
+    }
+
+    .produto-pdf-card h3 { font-size: 12px; }
+    .produto-pdf-card p { font-size: 10px; }
+    .produto-pdf-card-precos strong { font-size: 12px; }
+
+    .produto-pdf-acoes {
+        padding: 12px 14px 16px;
+    }
+
+    .produto-pdf-confirmar,
+    .produto-pdf-cancelar {
+        min-height: 42px;
+        padding: 0 12px;
+        font-size: 11px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .produto-pdf-overlay *,
+    .produto-pdf-loading *,
+    .produto-importar-pdf {
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+        transition-duration: .01ms !important;
+    }
+}

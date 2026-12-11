@@ -10,7 +10,7 @@ const antiga_url = "https://ancora-backend-09zc.onrender.com"
 const url_local = "http://127.0.0.1:5000"
 const url = (
   import.meta.env.DEV
-    ? nova_url || nova_url
+    ? url_local
     : nova_url
 ).replace(/\/+$/, "")
 
@@ -124,6 +124,11 @@ export const useUserStore = create(
       ProdutoUsuario: [],
       TodosProdutos: [],
       TodosProdutosEstado: "idle",
+      TodosProdutosTotal: 0,
+      TodosProdutosCategorias: [],
+      TodosProdutosCursor: null,
+      TodosProdutosHasMore: false,
+      TodosProdutosPageLoading: false,
       DadosSombra: [],
       ProdutoUsuarioChat: [],
       MostrarChat: false,
@@ -334,9 +339,66 @@ export const useUserStore = create(
           : "idle",
       }),
       setProdutoUsuario: (produto) => set({ ProdutoUsuario: Array.isArray(produto) ? produto : [] }),
+      atualizarImagemProduto: (produtoAtualizado) => set((state) => {
+        const produtoId = produtoAtualizado?.id;
+        const imagem = produtoAtualizado?.url_imagem_produto;
+        if (produtoId == null || typeof imagem !== "string" || !imagem) return state;
+
+        const atualizar = (produto) => (
+          String(produto?.id) === String(produtoId)
+            ? {
+              ...produto,
+              url_imagem_produto: imagem,
+              image_source_url: produtoAtualizado.image_source_url ?? produto.image_source_url,
+              image_creator: produtoAtualizado.image_creator ?? produto.image_creator,
+            }
+            : produto
+        );
+        const dadosSombra = state.DadosSombra;
+        return {
+          TodosProdutos: state.TodosProdutos.map(atualizar),
+          ProdutoUsuario: state.ProdutoUsuario.map(atualizar),
+          DadosSombra: Array.isArray(dadosSombra)
+            ? dadosSombra.map(atualizar)
+            : atualizar(dadosSombra),
+        };
+      }),
       setTodosProdutos: (todos) => set({
         TodosProdutos: Array.isArray(todos) ? todos : [],
+        TodosProdutosTotal: Array.isArray(todos) ? todos.length : 0,
+        TodosProdutosCategorias: [],
+        TodosProdutosCursor: null,
+        TodosProdutosHasMore: false,
+        TodosProdutosPageLoading: false,
         TodosProdutosEstado: "success",
+      }),
+      setTodosProdutosPagina: (pagina, substituir = false) => set((state) => {
+        const produtosRecebidos = Array.isArray(pagina?.produtos) ? pagina.produtos : []
+        const produtosPorId = new Map(
+          (substituir ? [] : state.TodosProdutos).map((produto) => [
+            String(produto.id),
+            produto,
+          ]),
+        )
+        produtosRecebidos.forEach((produto) => {
+          produtosPorId.set(String(produto.id), produto)
+        })
+        return {
+          TodosProdutos: Array.from(produtosPorId.values()),
+          TodosProdutosTotal: Number.isInteger(pagina?.total)
+            ? pagina.total
+            : produtosPorId.size,
+          TodosProdutosCategorias: Array.isArray(pagina?.categorias)
+            ? pagina.categorias
+            : state.TodosProdutosCategorias,
+          TodosProdutosCursor: pagina?.next_cursor ?? null,
+          TodosProdutosHasMore: pagina?.has_more === true,
+          TodosProdutosPageLoading: false,
+          TodosProdutosEstado: "success",
+        }
+      }),
+      setTodosProdutosPageLoading: (loading) => set({
+        TodosProdutosPageLoading: loading === true,
       }),
       setTodosProdutosEstado: (estado) => set({ TodosProdutosEstado: estado }),
       setDadosSombra: (sombra) => set({ DadosSombra: sombra }),
@@ -493,6 +555,11 @@ export const useUserStore = create(
         ProdutoUsuario: [],
         TodosProdutos: [],
         TodosProdutosEstado: "idle",
+        TodosProdutosTotal: 0,
+        TodosProdutosCategorias: [],
+        TodosProdutosCursor: null,
+        TodosProdutosHasMore: false,
+        TodosProdutosPageLoading: false,
         DadosSombra: [],
         ProdutoUsuarioChat: []
       }),
@@ -851,6 +918,7 @@ export const useUserStore = create(
             novoSocket.on("response_aceitar_pedido_amizade", (data) => {
               const userId = get().dadosUsuario?.id
               if (!userId) return
+              if (data?.cartao_erro) window.alert(data.cartao_erro)
               get().buscarAmigosNoBanco(userId)
               get().buscar_notificacao(userId)
               get().tocarSomRecebido()
@@ -967,6 +1035,11 @@ export const useUserStore = create(
           ProdutoUsuario: [],
           TodosProdutos: [],
           TodosProdutosEstado: "idle",
+          TodosProdutosTotal: 0,
+          TodosProdutosCategorias: [],
+          TodosProdutosCursor: null,
+          TodosProdutosHasMore: false,
+          TodosProdutosPageLoading: false,
           DadosSombra: [],
           ProdutoUsuarioChat: [],
           ativar: "conteiner6"
@@ -997,6 +1070,7 @@ export const useUserStore = create(
       partialize: (state) => ({
         dadosUsuario: state.dadosUsuario,
         amigos: state.amigos,
+        ativar: state.ativar,
         chatThemeId: state.chatThemeId,
         chatThemeMode: state.chatThemeMode,
         chatAnimatedSceneId: state.chatAnimatedSceneId,

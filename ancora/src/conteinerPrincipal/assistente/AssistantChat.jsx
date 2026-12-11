@@ -164,6 +164,7 @@ export default function AssistantChat() {
   const setMenssagem = useUserStore((state) => state.setMenssagem);
   const setProdutoUsuario = useUserStore((state) => state.setProdutoUsuario);
   const setTodosProdutos = useUserStore((state) => state.setTodosProdutos);
+  const setTodosProdutosPagina = useUserStore((state) => state.setTodosProdutosPagina);
   const assistantAudioMode = useUserStore((state) => state.assistantAudioMode);
   const setAssistantAudioMode = useUserStore((state) => state.setAssistantAudioMode);
   const setAssistantAudioActivity = useUserStore((state) => state.setAssistantAudioActivity);
@@ -805,8 +806,9 @@ export default function AssistantChat() {
         throw new Error("O backend não confirmou o registo.");
       }
       if (data.result?.resource === "produto") {
-        const refreshProductList = async (path, updateList) => {
-          const listResponse = await fetchComAuth(`${base}/${path}/${user.id}`, {
+        const refreshProductList = async (path, updateList, paginated = false) => {
+          const suffix = paginated ? "?limit=30" : "";
+          const listResponse = await fetchComAuth(`${base}/${path}/${user.id}${suffix}`, {
             method: "GET",
             signal: controller.signal,
             offlineQueue: false,
@@ -815,12 +817,23 @@ export default function AssistantChat() {
             throw new Error(`Não foi possível atualizar ${path}.`);
           }
           const list = await listResponse.json();
-          if (!Array.isArray(list)) throw new Error(`A lista ${path} é inválida.`);
-          updateList(list);
+          if (Array.isArray(list)) {
+            updateList(list);
+            return;
+          }
+          if (
+            !paginated
+            || !Array.isArray(list?.produtos)
+            || !Number.isInteger(list.total)
+            || typeof list.has_more !== "boolean"
+          ) {
+            throw new Error(`A lista ${path} é inválida.`);
+          }
+          setTodosProdutosPagina(list, true);
         };
         const refreshResults = await Promise.allSettled([
           refreshProductList("buscar_produto_usuario", setProdutoUsuario),
-          refreshProductList("buscar_todos_produtos", setTodosProdutos),
+          refreshProductList("buscar_todos_produtos", setTodosProdutos, true),
         ]);
         refreshResults.forEach((refreshResult) => {
           if (refreshResult.status === "rejected") {

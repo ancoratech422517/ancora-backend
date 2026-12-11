@@ -14,6 +14,9 @@ import { confirmQueuedChatMessage } from "../../../service/chatOfflineSync";
 import { ASSISTANT_CHAT_ID, ASSISTANT_CHAT_TYPE, ASSISTANT_CHAT_NAME } from "../../assistente/assistantConfig";
 import AssistantVoiceVisualizer from "../../assistente/AssistantVoiceVisualizer";
 import AssistantLogo from "../../../assets/IMGPERFIL.png";
+import ImageDefault from "../../../assets/image_card.png";
+import { formatKwanzas } from "../../../utils/formatCurrency";
+import optimizedCloudinaryImageUrl from "../../../utils/optimizedCloudinaryImageUrl";
 
 const AssistantMessageContent = lazy(() => import("../../assistente/AssistantMessageContent"));
 
@@ -1060,10 +1063,96 @@ export default function ConteinerRightWindowMenssage() {
 
     // ====================== CARD DE PRODUTO ======================
     if (mimeType === "product/card") {
-      // ... (mantém o teu código de produto aqui)
       let product = {};
-      try { product = JSON.parse(data || "{}"); } catch (e) {}
-      // ... resto do card de produto (não alterei)
+      try {
+        product = JSON.parse(data || "{}");
+      } catch {
+        product = {};
+      }
+
+      const rawProductImage = [
+        product.imagem,
+        product.url_imagem_produto,
+        fileUrl,
+      ].find((candidate) => typeof candidate === "string" && candidate.trim());
+      const productImage = !rawProductImage
+        ? ImageDefault
+        : /^(https?:|data:|blob:)/i.test(rawProductImage)
+          ? rawProductImage
+          : `${BACKEND_URL.replace(/\/+$/, "")}/${rawProductImage.replace(/^\/+/, "")}`;
+      const rawSellerImage = product.foto_vendedor;
+      const sellerImage = typeof rawSellerImage === "string"
+        && rawSellerImage.trim()
+        && !["none", "null", "undefined"].includes(rawSellerImage.trim().toLowerCase())
+        ? /^(https?:|data:|blob:)/i.test(rawSellerImage)
+          ? rawSellerImage
+          : `${BACKEND_URL.replace(/\/+$/, "")}/${rawSellerImage.replace(/^\/+/, "")}`
+        : "";
+      const optimizedProductImage = optimizedCloudinaryImageUrl(productImage, 720);
+      const optimizedSellerImage = optimizedCloudinaryImageUrl(sellerImage, 320);
+      const oldPrice = product.preco_antigo;
+      const hasOldPrice = oldPrice != null
+        && !["", "none", "null", "undefined"].includes(String(oldPrice).trim().toLowerCase());
+      const sellerName = typeof product.nome_vendedor === "string" && product.nome_vendedor.trim()
+        ? product.nome_vendedor
+        : "Vendedor";
+      const productFacts = [
+        product.quantidade_estoque != null
+          ? `Disponível: ${product.quantidade_estoque} un.`
+          : null,
+        product.quantidade_encomenda_produto != null
+          ? `${product.quantidade_encomenda_produto} vendidos`
+          : null,
+        product.avalicao_produto_estrela
+          ? `Avaliação: ${product.avalicao_produto_estrela}`
+          : null,
+        product.visualizacao_produto != null
+          ? `${product.visualizacao_produto} visualizações`
+          : null,
+        product.quantidade_adoro_produto != null
+          ? `${product.quantidade_adoro_produto} gostos`
+          : null,
+      ].filter(Boolean);
+
+      return (
+        <article className={`productChatCard ${souEu ? "productChatCardOwn" : ""}`}>
+          <CachedImage
+            className="productChatCardImage"
+            src={optimizedProductImage}
+            fallbackSrc={ImageDefault}
+            blurHash={product.url_imagem_produto_blurhash || blurHash}
+            alt={product.nome || fileName || "Imagem do produto"}
+          />
+          <div className="productChatCardContent">
+            <span className="productChatCardCategory">{product.tipo || "Produto"}</span>
+            <strong className="productChatCardName">{product.nome || fileName || "Produto"}</strong>
+            {product.descricao && (
+              <p className="productChatCardDescription">{product.descricao}</p>
+            )}
+            <div className="productChatCardPrice">
+              <strong>{product.preco != null ? formatKwanzas(product.preco) : "Preço não indicado"}</strong>
+              {hasOldPrice && <s>{formatKwanzas(oldPrice)}</s>}
+            </div>
+            <div className="productChatCardSeller">
+              {sellerImage
+                ? <CachedImage src={optimizedSellerImage} fallbackSrc={ImageDefault} alt="" />
+                : <span>{sellerName.trim().charAt(0).toUpperCase()}</span>}
+              <strong>Vendedor: {sellerName}</strong>
+            </div>
+            {productFacts.length > 0 && (
+              <div className="productChatCardFacts">{productFacts.join(" · ")}</div>
+            )}
+            {product.image_creator && product.image_license && (
+              <div className="productChatCardAttribution">
+                Imagem de {product.image_creator} · {product.image_license}
+                {product.image_source_url?.startsWith("https://") && (
+                  <> · <a href={product.image_source_url} target="_blank" rel="noopener noreferrer">Origem</a></>
+                )}
+              </div>
+            )}
+          </div>
+        </article>
+      );
     }
 
     if (!displaySrc || displaySrc === "") {
@@ -1240,6 +1329,10 @@ export default function ConteinerRightWindowMenssage() {
       try {
         parsed = JSON.parse(texto) || {};
       } catch (e) {}
+    }
+
+    if (parsed.mimeType === "product/card") {
+      return renderMediaMessage(parsed, souEu, msg?.blobUrl);
     }
 
     if (parsed.isFile || msg?.file_url) {

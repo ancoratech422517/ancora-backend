@@ -3,6 +3,7 @@ import "./css/menuConteinerLeft.css"
 import BoxTopMenuConteinerLeft from "./boxTopMenuConteinerLeft"
 import BoxButtonConteinerLeft from "./boxButtonConteinerLeft";
 import { useUserStore } from "../../../useUseSotore";
+import { fetchComAuth } from "../../../utils/api";
 
 export default function MenuConteinerLeft({ ativarConteiner, setDadosUsuario }) {
     const { 
@@ -13,6 +14,7 @@ export default function MenuConteinerLeft({ ativarConteiner, setDadosUsuario }) 
         setMenssagemLida , 
         setProdutoUsuario , 
         setTodosProdutos , 
+        setTodosProdutosPagina,
         setTodosProdutosEstado,
         setPedidosProdutos , 
         urlBancoDeDados , 
@@ -152,11 +154,24 @@ export default function MenuConteinerLeft({ ativarConteiner, setDadosUsuario }) 
         if (!idUsuario) return;
         setTodosProdutosEstado("loading");
         try {
-            const resposta = await fetch(`${urlBancoDeDados}/buscar_todos_produtos/${idUsuario}`);
+            const resposta = await fetchComAuth(
+                `${urlBancoDeDados}/buscar_todos_produtos/${idUsuario}?limit=30`,
+                { method: "GET", offlineQueue: false },
+            );
             if (!resposta.ok) {
                 throw new Error(`Erro HTTP ao buscar produtos: ${resposta.status}`);
             }
             const dados = await resposta.json();
+            if (
+                dados
+                && !Array.isArray(dados)
+                && Array.isArray(dados.produtos)
+                && Number.isInteger(dados.total)
+                && typeof dados.has_more === "boolean"
+            ) {
+                setTodosProdutosPagina(dados, true);
+                return;
+            }
             if (!Array.isArray(dados)) {
                 throw new Error("Resposta inválida ao buscar produtos.");
             }
@@ -165,7 +180,7 @@ export default function MenuConteinerLeft({ ativarConteiner, setDadosUsuario }) 
             setTodosProdutosEstado("error");
             console.error("Não foi possível carregar os produtos do marketplace:", erro);
         }
-    }, [idUsuario, setTodosProdutos, setTodosProdutosEstado, urlBancoDeDados])
+    }, [idUsuario, setTodosProdutos, setTodosProdutosPagina, setTodosProdutosEstado, urlBancoDeDados])
 
     const buscar_pedidos_produto = useCallback(()=>{
         if(!dadosUsuario?.id) return;

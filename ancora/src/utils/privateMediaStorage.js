@@ -40,6 +40,33 @@ export async function preparePrivateMediaStorage() {
   })));
 }
 
+export async function getCachedRemoteMedia(url, category = "image", { persistent = false } = {}) {
+  if (!Capacitor.isNativePlatform() || !url) return null;
+
+  const parsedUrl = new URL(url);
+  if (parsedUrl.protocol !== "https:" || !CATEGORY_PATHS[category]) {
+    throw new Error("O endereço ou a categoria da mídia não pode ser guardado localmente.");
+  }
+
+  const cacheDirectory = persistent ? Directory.Data : Directory.Cache;
+  const basePath = persistent
+    ? ROOT + "/" + CATEGORY_PATHS[category]
+    : ROOT + "/.cache/" + CATEGORY_PATHS[category];
+  const filePath = basePath + "/" + stableFileName(url);
+
+  try {
+    const existing = await Filesystem.stat({ directory: cacheDirectory, path: filePath });
+    if (existing.type !== "file") return null;
+    const fileUri = await Filesystem.getUri({ directory: cacheDirectory, path: filePath });
+    return Capacitor.convertFileSrc(fileUri.uri);
+  } catch (error) {
+    if (!/not found|does not exist|no such file/i.test(String(error?.message || error))) {
+      throw error;
+    }
+    return null;
+  }
+}
+
 export async function cacheRemoteMedia(url, category = "image", { persistent = false } = {}) {
   if (!Capacitor.isNativePlatform() || !url) return null;
 

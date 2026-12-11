@@ -1,16 +1,22 @@
 .Conteiner2RightWindowProdutsSombraCard{
     width: 60%;
     height: 55vh;
+    max-height: 700px;
     background-color: var(--surface);
     border-radius: 30px;
     display: flex;
-
-    
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
 }
 .ImageCardSombra{
-    width: 45%;
-    height: 100%;
+    width: 42%;
+    height: auto;
+    flex: 0 0 42%;
+    min-width: 0;
+    min-height: 0;
     border-radius: 30px 0px 0px 30px;
+    overflow: hidden;
 }
 .ImageCardSombra img{
     width: 100%;
@@ -19,14 +25,19 @@
     object-fit: cover;
 }
 .textCardSombra{
-    width: 55%;
-    height: 100%;
+    width: 58%;
+    height: auto;
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 0;
     display: flex;
     flex-direction: column;
     text-align: left;
-    justify-content: center;
-    padding: 4%;
-    gap: 10px;
+    justify-content: flex-start;
+    padding: 18px;
+    gap: 7px;
+    overflow-y: auto;
+    overflow-wrap: anywhere;
 }
 .titleCardText{
     display: flex;
@@ -68,19 +79,39 @@
 }
 .titleCardText h3{
     color: var(--teal-500);
+    font-size: 12px;
+    line-height: 1.3;
+    margin: 0;
+}
+.textCardSombra h2{
+    font-size: 16px;
+    line-height: 1.3;
+    margin: 0;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
 }
 .comentarioCard{
     color: var(--gray-500);
-    font-size: 13px;
+    font-size: 11.5px;
+    line-height: 1.45;
+    margin: 0;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+    overflow: hidden;
+    overflow-wrap: anywhere;
 }
 .productImageAttribution{
     display:flex;
     flex-wrap:wrap;
     align-items:center;
     gap:4px 10px;
-    margin:6px 0 10px;
+    margin:2px 0 4px;
     color:var(--text-secondary);
-    font-size:11px;
+    font-size:10px;
 }
 .productImageAttribution a{
     color:var(--primary-dark, var(--primary));
@@ -92,10 +123,12 @@
     text-align: center;
     align-items: center;
     justify-content: space-between;
+    flex-shrink: 0;
 }
 .textCardSombraBox1 h3{
     color: var(--teal-500);
-    font-size: 2rem;
+    font-size: 1.35rem;
+    margin: 0;
 }
 .boxBox1CardText{
     display: flex;
@@ -116,18 +149,30 @@
     display: flex;
     text-align: center;
     align-items: center;
-    justify-content: space-between;
+    justify-content: center;
+    gap: 8px;
+    flex-shrink: 0;
 }
 .btnCardText button{
-    width: 45%;
+    width: 100%;
     height: 7vh;
-    border-radius: 30px;
+    min-height: 7vh;
+    border-radius: 0;
     border: none;
     cursor: pointer;
     transition: .2s ease;
+    font-size: 12px;
+    line-height: 1.3;
+    padding: 0 16px;
+    white-space: normal;
+    box-sizing: border-box;
 }
 .btnCardText button:active{
     transform: scale(0.9);
+}
+.btnCardText button:disabled{
+    opacity: 0.7;
+    cursor: wait;
 }
 .btnCardText button:nth-child(1){
     background-color: var(--teal-500);
@@ -139,30 +184,20 @@
     font-weight: bold;
 
 }
-.btnCardText button:nth-child(2){
-    border: 1px solid var(--border);
-    font-weight: bold;
-    display: flex;
-    text-align: center;
-    align-items: center;
-    justify-content: center;
-}
-.btnCardText button:nth-child(2):hover{
-    transition: .2s ease;
-    border: 1px solid var(--teal-500);
-    color: var(--teal-500);
-}
 .dados_vendedor{
     width: 100%;
-    height: 70px;
+    min-height: 58px;
+    height: auto;
     display: flex;
     text-align: left;
     align-items: center;
     gap: 10px;
+    flex-shrink: 0;
 }
 .dados_vendedorIcone{
-    width: 60px;
-    height: 60px;
+    width: 48px;
+    height: 48px;
+    flex: 0 0 48px;
     background-color: var(--surface-3);
     border-radius: 50%;
     border: 1px solid var(--border);
@@ -180,34 +215,50 @@
 }
 .dados_vendedorCont{
     width: 80%;
-    height: 60px;
+    min-height: 48px;
+    height: auto;
     display: flex;
     flex-direction: column;
     text-align: left;
     justify-content: center;
-    gap: 5px;
+    gap: 3px;
+}
+.dados_vendedorCont b{
+    font-size: 11.5px;
+    overflow-wrap: anywhere;
+}
+.dados_vendedorCont li{
+    font-size: 10px;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
 }
 @media screen and (max-width: 880px) {
     .Conteiner2RightWindowProdutsSombraCard{
         width: 100%;
         height: 100%;
+        max-height: none;
+        min-height: 0;
         border-radius: 0px;
-        display: block;
-        overflow: hidden;
+        display: flex;
+        flex-direction: column;
         overflow-y: scroll;
         scrollbar-width: none;
         
     }
     .ImageCardSombra{
         width: 100%;
+        flex: 0 0 38%;
         border-radius: 0px;
-        padding: 5%;
-        height: 60%;
+        padding: 14px;
+        height: auto;
     }
     .textCardSombra{
         width: 100%;
-        height: 50%;
-        gap: 10px;
+        height: auto;
+        flex: 1 1 auto;
+        padding: 16px;
+        gap: 7px;
+        overflow: visible;
     }
     .ImageCardSombra img{
         border-radius: 20px;

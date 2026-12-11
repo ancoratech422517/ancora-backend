@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type SyntheticEvent } from "react";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -12,6 +12,7 @@ import {
   Search,
   ShieldCheck,
   ShoppingBag,
+  ShoppingCart,
   Sparkles,
   Star,
   Truck,
@@ -19,6 +20,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Toaster } from "sonner";
+import ImageDefault from "../../../../src/assets/image_card.png";
 import { formatKwanzas } from "../../../../src/utils/formatCurrency.js";
 
 type Category = string;
@@ -41,10 +43,16 @@ type Product = {
 };
 
 type CartLine = Product & { quantity: number };
+type ProductCategoryCount = { tipo_produto: string; quantidade: number };
 type HomeProps = {
   products?: Product[];
+  productsTotal?: number;
+  productCategories?: ProductCategoryCount[];
   productsLoading?: boolean;
   productsError?: string;
+  productsHasMore?: boolean;
+  productsLoadingMore?: boolean;
+  onLoadMore?: () => Promise<void>;
   currency?: string;
   heroImage?: string;
   location?: string;
@@ -136,6 +144,13 @@ const isCourse = (category: string) => {
   return normalized === "curso" || normalized === "cursos";
 };
 
+function handleProductImageError(event: SyntheticEvent<HTMLImageElement>) {
+  const image = event.currentTarget;
+  if (image.dataset.fallbackApplied === "true") return;
+  image.dataset.fallbackApplied = "true";
+  image.src = ImageDefault;
+}
+
 function Logo() {
   return (
     <a className="brand" href="#top" aria-label="Âncora Ecommerce — início">
@@ -158,8 +173,13 @@ function Rating({ value, reviews }: { value: number; reviews: number }) {
 
 export default function Home({
   products = demoProducts,
+  productsTotal,
+  productCategories = [],
   productsLoading = false,
   productsError = "",
+  productsHasMore = false,
+  productsLoadingMore = false,
+  onLoadMore,
   currency = "EUR",
   heroImage,
   location = "Portugal",
@@ -175,19 +195,34 @@ export default function Home({
   const [cartOpen, setCartOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [courseOnly, setCourseOnly] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState("");
+  const loadMoreSentinel = useRef<HTMLDivElement>(null);
+  const loadMoreLock = useRef(false);
+  const catalogTotal = Math.max(productsTotal ?? products.length, products.length);
   const maxAvailablePrice = Math.max(24, ...products.map((product) => product.price));
   const [priceMax, setPriceMax] = useState(maxAvailablePrice);
   const categories = useMemo(() => {
-    const labels = [...new Set(products.map((product) => product.category.trim()).filter(Boolean))];
+    const labels = productCategories.length
+      ? productCategories
+        .filter((category) => category.tipo_produto?.trim())
+        .map((category) => ({
+          label: category.tipo_produto.trim(),
+          count: `${category.quantidade} produtos`,
+        }))
+      : [...new Set(products.map((product) => product.category.trim()).filter(Boolean))]
+        .map((label) => ({
+          label,
+          count: `${products.filter((product) => product.category === label).length} produtos`,
+        }));
     return [
-      { label: "Todos", count: `${products.length} produtos`, number: "01" },
-      ...labels.map((label, index) => ({
-        label,
-        count: `${products.filter((product) => product.category === label).length} produtos`,
+      { label: "Todos", count: `${catalogTotal} produtos`, number: "01" },
+      ...labels.map((category, index) => ({
+        label: category.label,
+        count: category.count,
         number: String(index + 2).padStart(2, "0"),
       })),
     ];
-  }, [products]);
+  }, [catalogTotal, productCategories, products]);
 
   useEffect(() => {
     setPriceMax(maxAvailablePrice);
@@ -208,6 +243,38 @@ export default function Home({
     if (sort === "Mais populares") return [...result].sort((a, b) => (b.likes ?? b.rating ?? 0) - (a.likes ?? a.rating ?? 0));
     return result;
   }, [activeCategory, courseOnly, priceMax, products, search, sort]);
+
+  const loadMore = useCallback(async () => {
+    if (!onLoadMore || loadMoreLock.current) return;
+    loadMoreLock.current = true;
+    setLoadMoreError("");
+    try {
+      await onLoadMore();
+    } catch (error) {
+      console.error("Não foi possível carregar mais produtos:", error);
+      setLoadMoreError("Não foi possível carregar mais produtos. Tenta novamente.");
+    } finally {
+      loadMoreLock.current = false;
+    }
+  }, [onLoadMore]);
+
+  useEffect(() => {
+    const sentinel = loadMoreSentinel.current;
+    if (
+      !sentinel
+      || !productsHasMore
+      || !onLoadMore
+      || loadMoreError
+      || typeof IntersectionObserver === "undefined"
+    ) return undefined;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        void loadMore();
+      }
+    }, { rootMargin: "500px 0px" });
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [loadMore, loadMoreError, onLoadMore, productsHasMore]);
 
   const isLiked = (product: Product) => onToggleFavorite
     ? Boolean(product.isFavorite)
@@ -301,10 +368,10 @@ export default function Home({
               <h1>Escolhas<br /><em>que ficam.</em></h1>
               <p className="hero-lead">Produtos com intenção, encontrados para acompanhar os dias bons — e tornar os outros um pouco melhores.</p>
               <div className="hero-actions"><button className="button button-dark" onClick={scrollToShop}>Explorar a edição <ArrowUpRight size={17} /></button><a className="text-link" href="#manifesto">Porque Âncora <ArrowRight size={15} /></a></div>
-              <div className="hero-meta">{currency === "AOA" ? <span>{products.length} produtos disponíveis<br /><strong>na comunidade Âncora.</strong></span> : <><div className="avatar-stack"><span>AR</span><span>LM</span><span>+</span></div><span>Junta-te a 12.000<br /><strong>pessoas de bom gosto.</strong></span></>}</div>
+              <div className="hero-meta">{currency === "AOA" ? <span>{catalogTotal} produtos disponíveis<br /><strong>na comunidade Âncora.</strong></span> : <><div className="avatar-stack"><span>AR</span><span>LM</span><span>+</span></div><span>Junta-te a 12.000<br /><strong>pessoas de bom gosto.</strong></span></>}</div>
             </div>
             <div className="hero-art">
-              <div className="hero-image-wrap"><img src={mainImage} alt="Selecção de produtos do marketplace Âncora" /><span className="image-stamp">Escolha<br />Âncora<br /><i>{String(products.length).padStart(2, "0")} produtos</i></span></div>
+              <div className="hero-image-wrap"><img src={mainImage} alt="Selecção de produtos do marketplace Âncora" onError={handleProductImageError} /><span className="image-stamp">Escolha<br />Âncora<br /><i>{String(catalogTotal).padStart(2, "0")} produtos</i></span></div>
               <div className="hero-caption"><span>01</span><span>Objectos que<br />fazem espaço</span><span className="caption-arrow">↗</span></div>
               <div className="hero-circle" aria-hidden="true">Âncora<br /><small>para viver</small></div>
             </div>
@@ -322,7 +389,7 @@ export default function Home({
 
         <section className="catalog-section" id="catalogo">
           <div className="container">
-            <div className="catalog-head"><div><span className="eyebrow">03 · A selecção</span><h2>O que nos está<br /><em>a inspirar agora.</em></h2></div><span className="catalog-note">{productsLoading && !products.length ? "A carregar produtos…" : `${filteredProducts.length} de ${products.length} produtos`}</span></div>
+            <div className="catalog-head"><div><span className="eyebrow">03 · A selecção</span><h2>O que nos está<br /><em>a inspirar agora.</em></h2></div><span className="catalog-note">{productsLoading && !products.length ? "A carregar produtos…" : `${filteredProducts.length} mostrados · ${products.length} de ${catalogTotal} carregados`}</span></div>
             <div className="catalog-toolbar">
               <div className="filter-tabs">{categories.map((category) => <button key={category.label} className={!courseOnly && activeCategory === category.label ? "active" : ""} onClick={() => { setCourseOnly(false); setActiveCategory(category.label); }}>{category.label}</button>)}</div>
               <div className="toolbar-controls">
@@ -340,9 +407,9 @@ export default function Home({
                   <span className="product-skeleton-block product-skeleton-description" />
                 </div>
               </article>)}
-            </div> : filteredProducts.length ? <div className="product-grid">{filteredProducts.map((product) => <article className="product-card" key={product.id}>
+            </div> : filteredProducts.length ? <div className="product-grid">{filteredProducts.map((product, index) => <article className="product-card" key={product.id}>
               <div className={`product-image ${product.tone}`}>
-                <img src={product.image} alt={product.name} />
+                <img src={product.image} alt={product.name} loading={index < 3 ? "eager" : "lazy"} onError={handleProductImageError} />
                 {onSelectProduct && <button className="product-open" aria-label={`Ver detalhes de ${product.name}`} onClick={() => onSelectProduct(product)} />}
                 <div className="product-image-overlay">
                   <span>{product.badge || product.category}</span>
@@ -353,7 +420,10 @@ export default function Home({
               <div className="product-info"><div><span className="product-category">{product.category}</span><h3>{onSelectProduct ? <button className="product-title" onClick={() => onSelectProduct(product)}>{product.name}</button> : product.name}</h3></div><strong>{formatPrice(product.price, currency)}</strong></div>
               <div className="product-bottom">{product.likes !== undefined ? <span className="rating"><Heart size={13} fill="currentColor" /> {product.likes} favoritos</span> : <Rating value={product.rating ?? 0} reviews={product.reviews ?? 0} />}<span>{product.description}</span></div>
             </article>)}</div> : productsError && !products.length ? <div className="empty-state" role="alert"><Search size={24} /><h3>Não foi possível carregar os produtos.</h3><p>{productsError}</p></div> : <div className="empty-state"><Search size={24} /><h3>{courseOnly ? "Ainda não há cursos publicados." : "Não encontrámos esse caminho."}</h3><p>{courseOnly ? "Volta mais tarde para descobrir os cursos da comunidade." : "Tenta outra palavra ou abre a selecção completa."}</p><button className="button button-dark" onClick={() => { setSearch(""); setPriceMax(maxAvailablePrice); setCourseOnly(false); setActiveCategory("Todos"); }}>Limpar filtros</button></div>}
-            <div className="catalog-footer"><span>{courseOnly ? `${filteredProducts.length} cursos disponíveis` : `${products.length} produtos disponíveis`}</span><button className="text-link" onClick={() => { setCourseOnly(false); setActiveCategory("Todos"); setPriceMax(maxAvailablePrice); setSort("Destaques"); }}>Ver todos os produtos <ArrowRight size={15} /></button></div>
+            {productsHasMore && <div ref={loadMoreSentinel} className={`catalog-load-more${productsLoadingMore ? " is-loading" : ""}`} aria-live="polite">
+              {productsLoadingMore ? <span className="catalog-loading-status" role="status"><span className="catalog-cart-animation" aria-hidden="true"><ShoppingCart size={23} /></span>A carregar mais produtos…</span> : loadMoreError ? <><span role="alert">{loadMoreError}</span><button className="text-link" onClick={() => void loadMore()}>Tentar novamente <ArrowRight size={15} /></button></> : <button className="text-link" onClick={() => void loadMore()}>Carregar mais produtos <ArrowRight size={15} /></button>}
+            </div>}
+            <div className="catalog-footer"><span>{courseOnly ? `${filteredProducts.length} cursos carregados` : `${products.length} de ${catalogTotal} produtos carregados`}</span><button className="text-link" onClick={() => { setCourseOnly(false); setActiveCategory("Todos"); setPriceMax(maxAvailablePrice); setSort("Destaques"); }}>Ver todos os produtos <ArrowRight size={15} /></button></div>
           </div>
         </section>
 
@@ -366,7 +436,7 @@ export default function Home({
 
       <footer className="site-footer"><div className="container footer-grid"><div><Logo /><p>Uma loja para escolhas<br />com intenção.</p></div><div className="footer-col"><span>Explorar</span><a href="#catalogo">Todos os produtos</a><a href="#categorias">Categorias</a><a href="#manifesto">Manifesto</a></div><div className="footer-col"><span>Ajuda</span><a href="#apoio">Envios & devoluções</a><a href="#apoio">Contactos</a><a href="#apoio">Perguntas frequentes</a></div><div className="footer-col"><span>Segue-nos</span><a href="#top">Instagram ↗</a><a href="#top">Pinterest ↗</a><a href="#top">TikTok ↗</a></div></div><div className="container footer-bottom"><span>© 2026 Âncora Ecommerce</span><span>Feito com tempo e intenção em {location}</span><span>Privacidade · Termos</span></div></footer>
 
-      {cartOpen && <><button className="drawer-backdrop" aria-label="Fechar carrinho" onClick={() => setCartOpen(false)} /><aside className="cart-drawer" aria-label="Carrinho"><div className="drawer-head"><div><span className="eyebrow">O teu saco</span><h2>{cartCount} {cartCount === 1 ? "item" : "itens"}</h2></div><button className="close-button" onClick={() => setCartOpen(false)} aria-label="Fechar carrinho"><X size={20} /></button></div>{cart.length ? <><div className="cart-lines">{cart.map((item) => <div className="cart-line" key={item.id}><img src={item.image} alt="" /><div className="cart-line-copy"><span>{item.category}</span><h3>{item.name}</h3><strong>{formatPrice(item.price, currency)}</strong><div className="quantity-control"><button aria-label="Diminuir quantidade" onClick={() => changeQuantity(item.id, -1)}><Minus size={13} /></button><b>{item.quantity}</b><button aria-label="Aumentar quantidade" onClick={() => changeQuantity(item.id, 1)}><Plus size={13} /></button></div></div><button className="remove-line" aria-label={`Remover ${item.name}`} onClick={() => setCart((current) => current.filter((line) => line.id !== item.id))}><X size={15} /></button></div>)}</div><div className="drawer-footer"><div className="subtotal"><span>Subtotal</span><strong>{formatPrice(subtotal, currency)}</strong></div><p>{currency === "AOA" ? "A compra é finalizada pelo detalhe do produto e os pagamentos disponíveis na Âncora." : "Portes calculados no checkout. Envio gratuito acima de 50 €."}</p><button className="button button-dark checkout-button" onClick={startCheckout}>Continuar para checkout <ArrowRight size={17} /></button><button className="continue-button" onClick={() => setCartOpen(false)}>Continuar a explorar</button></div></> : <div className="cart-empty"><ShoppingBag size={30} /><h3>O saco está leve.</h3><p>Adiciona uma escolha e ela aparece aqui.</p><button className="button button-dark" onClick={() => { setCartOpen(false); scrollToShop(); }}>Explorar produtos</button></div>}</aside></>}
+      {cartOpen && <><button className="drawer-backdrop" aria-label="Fechar carrinho" onClick={() => setCartOpen(false)} /><aside className="cart-drawer" aria-label="Carrinho"><div className="drawer-head"><div><span className="eyebrow">O teu saco</span><h2>{cartCount} {cartCount === 1 ? "item" : "itens"}</h2></div><button className="close-button" onClick={() => setCartOpen(false)} aria-label="Fechar carrinho"><X size={20} /></button></div>{cart.length ? <><div className="cart-lines">{cart.map((item) => <div className="cart-line" key={item.id}><img src={item.image} alt="" onError={handleProductImageError} /><div className="cart-line-copy"><span>{item.category}</span><h3>{item.name}</h3><strong>{formatPrice(item.price, currency)}</strong><div className="quantity-control"><button aria-label="Diminuir quantidade" onClick={() => changeQuantity(item.id, -1)}><Minus size={13} /></button><b>{item.quantity}</b><button aria-label="Aumentar quantidade" onClick={() => changeQuantity(item.id, 1)}><Plus size={13} /></button></div></div><button className="remove-line" aria-label={`Remover ${item.name}`} onClick={() => setCart((current) => current.filter((line) => line.id !== item.id))}><X size={15} /></button></div>)}</div><div className="drawer-footer"><div className="subtotal"><span>Subtotal</span><strong>{formatPrice(subtotal, currency)}</strong></div><p>{currency === "AOA" ? "A compra é finalizada pelo detalhe do produto e os pagamentos disponíveis na Âncora." : "Portes calculados no checkout. Envio gratuito acima de 50 €."}</p><button className="button button-dark checkout-button" onClick={startCheckout}>Continuar para checkout <ArrowRight size={17} /></button><button className="continue-button" onClick={() => setCartOpen(false)}>Continuar a explorar</button></div></> : <div className="cart-empty"><ShoppingBag size={30} /><h3>O saco está leve.</h3><p>Adiciona uma escolha e ela aparece aqui.</p><button className="button button-dark" onClick={() => { setCartOpen(false); scrollToShop(); }}>Explorar produtos</button></div>}</aside></>}
     </div>
   );
 }

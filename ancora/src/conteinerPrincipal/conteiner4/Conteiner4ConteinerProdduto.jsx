@@ -1,5 +1,7 @@
 import { createElement, useEffect, useMemo, useRef, useState } from "react";
 import "./css/Conteiner4ConteinerProduto.css";
+import ImageDefault from "../../assets/image_card.png";
+import optimizedCloudinaryImageUrl from "../../utils/optimizedCloudinaryImageUrl";
 import CardProduto from "../conteiner2/Conteiner2RightWindowProdutsCard";
 import Cart from "../components/conteinerSvg/cart";
 import Erro from "../components/conteinerSvg/erro";
@@ -7,6 +9,9 @@ import Editar from "../components/conteinerSvg/editar";
 import Mais from "../components/conteinerSvg/mais";
 import { Formulario } from "./js/formulario";
 import useLojaDashboard from "./useLojaDashboard";
+import { FileText, LoaderCircle, Package, ShoppingCart, Sparkles, X } from "lucide-react";
+import { fetchComAuth } from "../../utils/api";
+import { useUserStore } from "../../useUseSotore";
 
 const X0 = 48;
 const X1 = 690;
@@ -14,6 +19,23 @@ const Y0 = 30;
 const Y1 = 490;
 const MAX_ITEMS = 5;
 const formatarQuantidade = (value) => new Intl.NumberFormat("pt-AO").format(Number(value) || 0);
+const formatarPrecoProduto = (value) => new Intl.NumberFormat("pt-AO", {
+    style: "currency",
+    currency: "AOA",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+}).format(Number(value) || 0);
+const imagemProdutoPreview = (url) => (
+    typeof url === "string"
+    && url.trim()
+    && !["none", "null", "undefined"].includes(url.trim().toLowerCase())
+        ? optimizedCloudinaryImageUrl(url, 600)
+        : ImageDefault
+);
+const usarImagemPadrao = (event) => {
+    event.currentTarget.onerror = null;
+    event.currentTarget.src = ImageDefault;
+};
 const MODOS = [
     { id: "meus", label: "Meus produtos", icon: Cart },
     { id: "eliminar", label: "Eliminar produto", icon: Erro },
@@ -40,6 +62,12 @@ export default function Conteiner4ConteinerProduto() {
     const [modoProduto, setModoProduto] = useState("meus");
     const [animado, setAnimado] = useState(false);
     const [tooltip, setTooltip] = useState(null);
+    const [importacaoAberta, setImportacaoAberta] = useState(false);
+    const [ficheiroPdf, setFicheiroPdf] = useState(null);
+    const [loteImportacao, setLoteImportacao] = useState(null);
+    const [importacaoOcupada, setImportacaoOcupada] = useState(false);
+    const [erroImportacao, setErroImportacao] = useState("");
+    const [importacaoConcluida, setImportacaoConcluida] = useState(0);
     const caixaGraficoRef = useRef(null);
     const dados = useMemo(() => (dashboard?.produtos_detalhe || [])
         .filter((item) => item?.id != null && Number.isFinite(Number(item.visualizacoes)))
@@ -96,6 +124,88 @@ export default function Conteiner4ConteinerProduto() {
     const selecionarModoProduto = (modo) => {
         setModoProduto(modo);
         if (modo === "novo") Formulario(null, "novo_produto");
+    };
+
+    const pedir = async (endpoint, options) => {
+        const baseUrl = useUserStore.getState().urlBancoDeDados.replace(/\/+$/, "");
+        const response = await fetchComAuth(`${baseUrl}${endpoint}`, {
+            ...options,
+            offlineQueue: false,
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            throw new Error(data.error || "Não foi possível concluir a importação.");
+        }
+        return data;
+    };
+
+    const prepararImportacao = async (event) => {
+        event.preventDefault();
+        if (!(ficheiroPdf instanceof File) || ficheiroPdf.size === 0) {
+            setErroImportacao("Escolha um ficheiro PDF válido.");
+            return;
+        }
+        if (ficheiroPdf.size > 120 * 1024 * 1024) {
+            setErroImportacao("O PDF deve ter no máximo 120 MB.");
+            return;
+        }
+        setImportacaoOcupada(true);
+        setErroImportacao("");
+        try {
+            const formData = new FormData();
+            formData.append("pdf", ficheiroPdf);
+            const resultado = await pedir("/api/produtos/importacao/pdf/preview", {
+                method: "POST",
+                body: formData,
+            });
+            setLoteImportacao(resultado);
+        } catch (erro) {
+            setErroImportacao(erro.message || "Não foi possível preparar os produtos.");
+        } finally {
+            setImportacaoOcupada(false);
+        }
+    };
+
+    const cancelarImportacao = async () => {
+        if (loteImportacao?.batch_id) {
+            setImportacaoOcupada(true);
+            setErroImportacao("");
+            try {
+                await pedir("/api/produtos/importacao/cancelar", {
+                    method: "POST",
+                    body: JSON.stringify({ batch_id: loteImportacao.batch_id }),
+                });
+            } catch (erro) {
+                setErroImportacao(erro.message || "Não foi possível cancelar o lote.");
+                setImportacaoOcupada(false);
+                return;
+            }
+            setImportacaoOcupada(false);
+        }
+        setImportacaoAberta(false);
+        setFicheiroPdf(null);
+        setLoteImportacao(null);
+        setErroImportacao("");
+        setImportacaoConcluida(0);
+    };
+
+    const confirmarImportacao = async () => {
+        if (!loteImportacao?.batch_id) return;
+        setImportacaoOcupada(true);
+        setErroImportacao("");
+        try {
+            const resultado = await pedir("/api/produtos/importacao/confirmar", {
+                method: "POST",
+                body: JSON.stringify({ batch_id: loteImportacao.batch_id }),
+            });
+            setImportacaoConcluida(resultado.quantidade);
+            setLoteImportacao(null);
+            void refresh();
+        } catch (erro) {
+            setErroImportacao(erro.message || "Não foi possível registar os produtos.");
+        } finally {
+            setImportacaoOcupada(false);
+        }
     };
 
     return (
@@ -238,21 +348,34 @@ export default function Conteiner4ConteinerProduto() {
             </section>
 
             <section className="Conteiner4ConteinerProdutoProduto">
-                <nav className="produto-menu" aria-label="Ações de produtos">
-                    {MODOS.map(({ id, label, icon }) => (
-                        <button
-                            type="button"
-                            key={id}
-                            className={`produto-menu-aba${modoProduto === id ? " is-active" : ""}`}
-                            aria-pressed={modoProduto === id}
-                            onClick={() => selecionarModoProduto(id)}
-                        >
-                            {createElement(icon)}
-                            <span>{label}</span>
-                        </button>
-                    ))}
-                    <span className={`produto-menu-indicador produto-menu-indicador-${modoProduto}`} />
-                </nav>
+                <div className="produto-menu-cabecalho">
+                    <nav className="produto-menu" aria-label="Ações de produtos">
+                        {MODOS.map(({ id, label, icon }) => (
+                            <button
+                                type="button"
+                                key={id}
+                                className={`produto-menu-aba${modoProduto === id ? " is-active" : ""}`}
+                                aria-pressed={modoProduto === id}
+                                onClick={() => selecionarModoProduto(id)}
+                            >
+                                {createElement(icon)}
+                                <span>{label}</span>
+                            </button>
+                        ))}
+                        <span className={`produto-menu-indicador produto-menu-indicador-${modoProduto}`} />
+                    </nav>
+                    <button
+                        type="button"
+                        className="produto-importar-pdf"
+                        onClick={() => {
+                            setImportacaoAberta(true);
+                            setErroImportacao("");
+                        }}
+                    >
+                        <FileText size={17} aria-hidden="true" />
+                        <span>Importar PDF</span>
+                    </button>
+                </div>
                 <div className="Conteiner4ConteinerProdutoProdutoDados">
                     {produtos.length > 0 ? (
                         produtos.map((item, index) => (
@@ -263,6 +386,138 @@ export default function Conteiner4ConteinerProduto() {
                     )}
                 </div>
             </section>
+
+            {importacaoAberta && (
+                <div className="produto-pdf-overlay">
+                    <section
+                        className="produto-pdf-dialog"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="produto-pdf-titulo"
+                    >
+                        {!importacaoConcluida && (
+                            <button
+                                type="button"
+                                className="produto-pdf-fechar"
+                                aria-label="Fechar importação"
+                                disabled={importacaoOcupada}
+                                onClick={() => void cancelarImportacao()}
+                            >
+                                <X size={20} />
+                            </button>
+                        )}
+                        {importacaoConcluida ? (
+                            <div className="produto-pdf-sucesso" role="status">
+                                <span className="produto-pdf-sucesso-icone"><Sparkles size={26} /></span>
+                                <h2 id="produto-pdf-titulo">Catálogo pronto para vender!</h2>
+                                <p>{importacaoConcluida} produtos foram registados na sua loja.</p>
+                                <button type="button" className="produto-pdf-confirmar" onClick={() => void cancelarImportacao()}>
+                                    Ver os meus produtos
+                                </button>
+                            </div>
+                        ) : (
+                            <>
+                                <header className="produto-pdf-cabecalho">
+                                    <span className="produto-pdf-icon"><FileText size={22} /></span>
+                                    <div>
+                                        <p className="produto-pdf-eyebrow">IMPORTAÇÃO INTELIGENTE</p>
+                                        <h2 id="produto-pdf-titulo">
+                                            {loteImportacao ? "Revise o seu catálogo" : "Do PDF para a sua loja"}
+                                        </h2>
+                                        <p>
+                                            {loteImportacao
+                                                ? `${loteImportacao.produtos.length} produtos encontrados. Confirme para publicar todos.`
+                                                : "O sistema lê os dados do PDF e prepara as imagens dos produtos automaticamente."}
+                                        </p>
+                                    </div>
+                                </header>
+                                {!loteImportacao ? (
+                                    <form className="produto-pdf-form" onSubmit={prepararImportacao}>
+                                        <label className="produto-pdf-dropzone" htmlFor="produto-pdf-ficheiro">
+                                            <span className="produto-pdf-upload-icon"><FileText size={27} /></span>
+                                            <strong>{ficheiroPdf?.name || "Escolha o seu catálogo PDF"}</strong>
+                                            <span>{ficheiroPdf ? "Ficheiro pronto para analisar" : "PDF com texto · sem limite de produtos · até 120 MB"}</span>
+                                        </label>
+                                        <input
+                                            id="produto-pdf-ficheiro"
+                                            type="file"
+                                            accept="application/pdf,.pdf"
+                                            onChange={(event) => {
+                                                setFicheiroPdf(event.target.files?.[0] || null);
+                                                setErroImportacao("");
+                                            }}
+                                        />
+                                        <p className="produto-pdf-ajuda">
+                                            O sistema extrai nome, preço, quantidade e detalhes. A categoria e a descrição vêm do PDF ou são completadas automaticamente, sem usar o assistente.
+                                        </p>
+                                        {erroImportacao && <p className="produto-pdf-erro" role="alert">{erroImportacao}</p>}
+                                        <button type="submit" className="produto-pdf-confirmar" disabled={!ficheiroPdf || importacaoOcupada}>
+                                            <Sparkles size={17} />
+                                            Preparar pré-visualização
+                                        </button>
+                                    </form>
+                                ) : (
+                                    <>
+                                        <div className="produto-pdf-grade">
+                                            {loteImportacao.produtos.map((produto, index) => (
+                                                <article className="produto-pdf-card" key={`${produto.nome}-${index}`}>
+                                                    <img src={imagemProdutoPreview(produto.imagem)} alt={`Imagem de ${produto.nome}`} loading="lazy" onError={usarImagemPadrao} />
+                                                    <div className="produto-pdf-card-conteudo">
+                                                        <div className="produto-pdf-card-etiquetas">
+                                                            <span className="produto-pdf-card-tipo">{produto.tipo}</span>
+                                                            {produto.quantidade_estoque != null && (
+                                                                <span className="produto-pdf-card-quantidade">
+                                                                    <Package size={12} aria-hidden="true" />
+                                                                    {produto.quantidade_estoque} un.
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                        <h3>{produto.nome}</h3>
+                                                        <p>{produto.descricao}</p>
+                                                        {produto.detalhes && <p className="produto-pdf-card-detalhes">{produto.detalhes}</p>}
+                                                        <div className="produto-pdf-card-precos">
+                                                            {produto.preco_original !== produto.preco && (
+                                                                <span>PDF: {formatarPrecoProduto(produto.preco_original)}</span>
+                                                            )}
+                                                            <strong>{formatarPrecoProduto(produto.preco)}</strong>
+                                                        </div>
+                                                    </div>
+                                                </article>
+                                            ))}
+                                        </div>
+                                        {erroImportacao && <p className="produto-pdf-erro" role="alert">{erroImportacao}</p>}
+                                        <footer className="produto-pdf-acoes">
+                                            <button type="button" className="produto-pdf-cancelar" disabled={importacaoOcupada} onClick={() => void cancelarImportacao()}>
+                                                Cancelar
+                                            </button>
+                                            <button type="button" className="produto-pdf-confirmar" disabled={importacaoOcupada} onClick={() => void confirmarImportacao()}>
+                                                Confirmar {loteImportacao.produtos.length} produtos
+                                            </button>
+                                        </footer>
+                                    </>
+                                )}
+                            </>
+                        )}
+                    </section>
+                </div>
+            )}
+            {importacaoOcupada && (
+                <div className="produto-pdf-loading" role="status" aria-live="polite">
+                    <div className="produto-pdf-loading-card">
+                        <div className="produto-pdf-cart-track">
+                            <ShoppingCart className="produto-pdf-cart" size={38} />
+                            <i /><i /><i />
+                        </div>
+                        <LoaderCircle className="produto-pdf-spinner" size={20} />
+                        <strong>
+                            {loteImportacao
+                                ? "A registar os seus produtos..."
+                                : "A preparar o seu catálogo..."}
+                        </strong>
+                        <span>A ler o PDF, encontrar imagens e organizar tudo para si.</span>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

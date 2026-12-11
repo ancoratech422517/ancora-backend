@@ -5,8 +5,10 @@ import secrets
 import smtplib
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
+from pathlib import Path
 
 from flask import current_app
+from dotenv import load_dotenv
 
 from models.database import EmailVerificationCode, db
 
@@ -14,6 +16,8 @@ from models.database import EmailVerificationCode, db
 CODE_LIFETIME = timedelta(minutes=10)
 CODE_RESEND_DELAY = timedelta(seconds=60)
 MAX_CODE_ATTEMPTS = 5
+
+load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
 
 class VerificationError(Exception):
@@ -44,10 +48,10 @@ def _code_digest(email, purpose, code):
     return hmac.new(secret, message, hashlib.sha256).hexdigest()
 
 
-def _send_email(email, purpose, code):
+def _smtp_config():
     host = (os.getenv("SMTP_HOST") or os.getenv("SMTP_SERVER") or "").strip()
     username = (os.getenv("SMTP_USERNAME") or os.getenv("SMTP_USER") or "").strip()
-    password = os.getenv("SMTP_PASSWORD")
+    password = (os.getenv("SMTP_PASSWORD") or "").strip()
     sender = (
         os.getenv("SMTP_FROM")
         or os.getenv("SMTP_FROM_EMAIL")
@@ -56,13 +60,32 @@ def _send_email(email, purpose, code):
     if not all((host, username, password, sender)):
         raise EmailDeliveryError("O serviço de email não está configurado.")
 
-    port = int(os.getenv("SMTP_PORT", "587"))
+    try:
+        port = int(os.getenv("SMTP_PORT", "587"))
+    except (TypeError, ValueError):
+        raise EmailDeliveryError("A porta SMTP configurada é inválida.") from None
+    if port < 1 or port > 65535:
+        raise EmailDeliveryError("A porta SMTP configurada é inválida.")
+
     use_tls = os.getenv("SMTP_USE_TLS", "true").strip().lower() in {
         "1", "true", "yes",
     }
     use_ssl = os.getenv("SMTP_USE_SSL", "false").strip().lower() in {
         "1", "true", "yes",
     }
+    return host, username, password, sender, port, use_tls, use_ssl
+
+
+def smtp_is_configured():
+    try:
+        _smtp_config()
+        return True
+    except EmailDeliveryError:
+        return False
+
+
+def _send_email(email, purpose, code):
+    host, username, password, sender, port, use_tls, use_ssl = _smtp_config()
     purpose_text = {
         "registration": "confirmar o seu registo",
         "password_reset": "redefinir a sua senha",

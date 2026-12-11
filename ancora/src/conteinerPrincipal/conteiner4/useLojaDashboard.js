@@ -103,6 +103,7 @@ export default function useLojaDashboard() {
         };
 
         socket?.on("produto_registrado", refreshForAccount);
+        socket?.on("produto_imagem_atualizada", refreshForAccount);
         socket?.on("notificar_usuario_compra_produto", refreshForAccount);
         socket?.on("afiliado_registado", refreshForAccount);
         window.addEventListener("focus", refreshWhenVisible);
@@ -111,6 +112,7 @@ export default function useLojaDashboard() {
         return () => {
             requestRef.current?.abort();
             socket?.off("produto_registrado", refreshForAccount);
+            socket?.off("produto_imagem_atualizada", refreshForAccount);
             socket?.off("notificar_usuario_compra_produto", refreshForAccount);
             socket?.off("afiliado_registado", refreshForAccount);
             window.removeEventListener("focus", refreshWhenVisible);

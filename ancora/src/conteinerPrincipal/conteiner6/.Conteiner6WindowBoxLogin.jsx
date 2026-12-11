@@ -7,7 +7,7 @@ import {
     ConfirmarRegistro,
     Registro,
 } from "./js/Conteiner6WindowBoxRegistro";
-import { fetchComAuth } from "../../utils/api";
+import { fetchComAuth, setAccessToken } from "../../utils/api";
 import ContainerLoading from "../../components/ContainerLoading";
 import Erro from "../components/conteinerSvg/erro";
 
@@ -19,6 +19,7 @@ export default function Conteiner6WindowBoxLogin({ ativarConteiner }) {
     const [activeView, setActiveView] = useState(codigoConviteInicial ? "register" : "login");
     const [registerStep, setRegisterStep] = useState("details");
     const [forgotStep, setForgotStep] = useState("email");
+    const [officialLoginStep, setOfficialLoginStep] = useState("request");
     const [isLoading, setIsLoading] = useState(false);
     const [registerEmail, setRegisterEmail] = useState("");
     const [erro, setErro] = useState("");
@@ -37,6 +38,66 @@ export default function Conteiner6WindowBoxLogin({ ativarConteiner }) {
         setIsLoading(true);
         try {
             await Login(ativarConteiner, setDados, setErro);
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    const handleOfficialLoginRequest = async (event) => {
+        event.preventDefault();
+        if (isLoading) return;
+        limparMensagens();
+        setIsLoading(true);
+        try {
+            const resposta = await fetchComAuth(
+                `${URL_BACKEND_ANCORA}/api/auth/official-store/request-code`,
+                {
+                    method: "POST",
+                    body: JSON.stringify({ email: "ancoranew18@gmail.com" }),
+                },
+            );
+            const resultado = await resposta.json();
+            if (!resposta.ok || resultado.status !== true) {
+                throw new Error(resultado.message || "Não foi possível enviar o código.");
+            }
+            setOfficialLoginStep("verify");
+            setFeedback(resultado.message);
+        } catch (error) {
+            setErro(error.message || "Não foi possível enviar o código.");
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    const handleOfficialLoginConfirm = async (event) => {
+        event.preventDefault();
+        if (isLoading) return;
+        limparMensagens();
+        setIsLoading(true);
+        try {
+            const codigo = document.getElementById("official-store-code").value.trim();
+            const resposta = await fetchComAuth(
+                `${URL_BACKEND_ANCORA}/api/auth/official-store/confirm`,
+                {
+                    method: "POST",
+                    body: JSON.stringify({
+                        email: "ancoranew18@gmail.com",
+                        codigo,
+                    }),
+                },
+            );
+            const resultado = await resposta.json();
+            if (!resposta.ok || resultado.status !== "True") {
+                throw new Error(resultado.message || "Código inválido ou expirado.");
+            }
+            setAccessToken(resultado.access_token, resultado.expires_in);
+            const dadosUsuario = { ...resultado };
+            delete dadosUsuario.access_token;
+            delete dadosUsuario.expires_in;
+            setDados(dadosUsuario);
+            ativarConteiner("conteiner1");
+        } catch (error) {
+            setErro(error.message || "Não foi possível iniciar sessão.");
         } finally {
             setIsLoading(false);
         }
@@ -161,7 +222,7 @@ export default function Conteiner6WindowBoxLogin({ ativarConteiner }) {
                     <p>Acesse sua conta ou crie uma nova</p>
                 </div>
 
-                {activeView !== "forgot" && (
+                {!["forgot", "official-store"].includes(activeView) && (
                     <div className="tabs">
                         <button
                             type="button"
@@ -219,6 +280,61 @@ export default function Conteiner6WindowBoxLogin({ ativarConteiner }) {
                     </div>
 
                     <button type="submit" className="btn-submit" disabled={isLoading}>Entrar na conta</button>
+                </form>
+
+                {activeView === "login" && (
+                    <button
+                        type="button"
+                        className="auth-secondary-button"
+                        onClick={() => {
+                            setOfficialLoginStep("request");
+                            abrirVista("official-store");
+                        }}
+                    >
+                        Aceder à conta Âncora Ecommerce
+                    </button>
+                )}
+
+                <form
+                    className={`form ${activeView === "official-store" ? "active" : ""}`}
+                    id="official-store-login-form"
+                    onSubmit={officialLoginStep === "request"
+                        ? handleOfficialLoginRequest
+                        : handleOfficialLoginConfirm}
+                >
+                    <h2 className="auth-form-title">Conta oficial da loja</h2>
+                    <p className="auth-step-description">
+                        Âncora Ecommerce · ancoranew18@gmail.com
+                    </p>
+                    {officialLoginStep === "verify" && (
+                        <div className="input-group">
+                            <label htmlFor="official-store-code">Código de acesso</label>
+                            <div className="input-wrapper">
+                                <input
+                                    type="text"
+                                    id="official-store-code"
+                                    className="form-input"
+                                    inputMode="numeric"
+                                    pattern="[0-9]{6}"
+                                    minLength={6}
+                                    maxLength={6}
+                                    autoComplete="one-time-code"
+                                    placeholder="000000"
+                                    required
+                                />
+                            </div>
+                        </div>
+                    )}
+                    <button type="submit" className="btn-submit" disabled={isLoading}>
+                        {officialLoginStep === "request" ? "Enviar código de acesso" : "Entrar"}
+                    </button>
+                    <button
+                        type="button"
+                        className="auth-secondary-button"
+                        onClick={() => abrirVista("login")}
+                    >
+                        Voltar ao login
+                    </button>
                 </form>
 
                 <form

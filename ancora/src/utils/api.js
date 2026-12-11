@@ -12,6 +12,16 @@ let accessTokenExpiresAt = 0
 let refreshPromise = null
 let authGeneration = 0
 let rawFetch = null
+let lastOfflineNoticeAt = 0
+
+function notifyOfflineRequest() {
+  const now = Date.now()
+  if (now - lastOfflineNoticeAt < 3000) return
+  lastOfflineNoticeAt = now
+  window.dispatchEvent(new CustomEvent("ancora:offline-request", {
+    detail: "Você está offline. Esta ação precisa de ligação à internet.",
+  }))
+}
 
 function backendBaseUrl() {
   return useUserStore.getState().urlBancoDeDados.replace(/\/+$/, "")
@@ -89,6 +99,8 @@ function isPublicBackendRequest(url) {
     path === "/api/Registrar/confirmar" ||
     path === "/api/auth/password-reset/request" ||
     path === "/api/auth/password-reset/confirm" ||
+    path === "/api/auth/official-store/request-code" ||
+    path === "/api/auth/official-store/confirm" ||
     path.startsWith("/api/crm/public/")
   )
 }
@@ -107,6 +119,11 @@ export function installBearerTokenFetch() {
       .toUpperCase()
     if (requestUrl.origin !== backendOrigin || method === "OPTIONS") {
       return rawFetch(input, init)
+    }
+
+    if (!navigator.onLine) {
+      notifyOfflineRequest()
+      throw new TypeError("Você está offline. Esta ação precisa de ligação à internet.")
     }
 
     if (isPublicBackendRequest(requestUrl)) {
@@ -150,13 +167,14 @@ export async function fetchComAuth(url, options = {}) {
   const { offlineQueue = true, ...requestOptions } = options
   const method = (requestOptions.method || "GET").toUpperCase()
   const queueable = offlineQueue && isQueueableMutation(fullUrl, method)
+  const headers = new Headers(requestOptions.headers)
+  if (!isFormData && requestOptions.body != null && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json")
+  }
   const config = {
     ...requestOptions,
     credentials: 'include', // obrigatório
-    headers: {
-      ...(!isFormData && requestOptions.body != null ? { 'Content-Type': 'application/json' } : {}),
-      ...requestOptions.headers,
-    }
+    headers,
   }
 
   if (queueable && !navigator.onLine) {

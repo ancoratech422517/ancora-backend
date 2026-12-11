@@ -4,7 +4,7 @@ try {
   console.warn("Pushy indisponível enquanto a aplicação está offline:", error);
 }
 
-const SHELL_CACHE = "ancora-shell-v1";
+const SHELL_CACHE = "ancora-shell-v2";
 const MEDIA_CACHE = "ancora-media-v1";
 const STATIC_RESOURCE = /\.(?:css|js|mjs|svg|png|jpe?g|webp|woff2?)$/i;
 const MAX_MEDIA_ENTRIES = 150;
@@ -28,6 +28,31 @@ self.addEventListener("install", (event) => {
           console.warn(`Não foi possível pré-carregar ${asset}:`, error);
         }
       }));
+
+      try {
+        const manifestResponse = await fetch("/offline-manifest.json", { cache: "no-cache" });
+        if (manifestResponse.ok) {
+          const manifest = await manifestResponse.json();
+          const bundledAssets = new Set();
+          Object.values(manifest).forEach((entry) => {
+            if (entry.file) bundledAssets.add(entry.file);
+            (entry.css || []).forEach((file) => bundledAssets.add(file));
+            (entry.assets || []).forEach((file) => bundledAssets.add(file));
+          });
+          await Promise.all([...bundledAssets].map(async (asset) => {
+            try {
+              const assetResponse = await fetch(`/${asset.replace(/^\/+/, "")}`);
+              if (assetResponse.ok) {
+                await cache.put(`/${asset.replace(/^\/+/, "")}`, assetResponse);
+              }
+            } catch (error) {
+              console.warn(`Não foi possível pré-carregar ${asset}:`, error);
+            }
+          }));
+        }
+      } catch (error) {
+        console.warn("Não foi possível pré-carregar todos os módulos offline:", error);
+      }
       await self.skipWaiting();
     }),
   );
