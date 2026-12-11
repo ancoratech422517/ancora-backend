@@ -16,7 +16,7 @@ RUN addgroup --system --gid 10001 ancora \
     && chown ancora:ancora /app/instance
 
 COPY --chown=ancora:ancora new_backend-main/ .
-COPY --chown=ancora:ancora ancora/src/assets/produtos/ ./ancora/src/assets/produtos/
+COPY --chown=ancora:ancora new_backend-main/catalog_pdfs/ ./ancora/src/assets/produtos/
 RUN python -m service.build_product_catalog \
     --pdf-dir /app/ancora/src/assets/produtos \
     --output /app/instance/official-product-catalog.json

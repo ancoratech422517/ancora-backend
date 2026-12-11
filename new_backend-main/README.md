@@ -27,7 +27,7 @@ formato JSON definido e mantém o produto sem foto.
 
 ## Catálogo oficial automático
 
-Os PDFs colocados em `ancora/src/assets/produtos` são incluídos na imagem Docker,
+Os PDFs versionados em `new_backend-main/catalog_pdfs` são incluídos na imagem Docker,
 analisados durante a construção e sincronizados automaticamente no arranque para
 a conta oficial `Âncora Ecommerce` (`ancoranew18@gmail.com`). A sincronização é
 idempotente: atualiza os produtos já importados e não duplica o catálogo. Não há
