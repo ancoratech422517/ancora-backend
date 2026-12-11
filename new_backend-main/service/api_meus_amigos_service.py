@@ -1,5 +1,6 @@
 from datetime import datetime
 from models.database import Amigo, Menssagens, Usuario
+from service.chat_message_format import format_chat_message_preview
 from routes.websoket_conectUser import usuarios_online
 
 
@@ -42,7 +43,7 @@ class Meus_amigos:
             .first()
         )
         if ultima_menssagem:
-          lastMensssage = ultima_menssagem.menssagem
+          lastMensssage = format_chat_message_preview(ultima_menssagem.menssagem)
           HoraMenssagem = ultima_menssagem.data_envio
           ultima_menssagem_remitente_id = ultima_menssagem.id_remitente
           ultima_menssagem_lida = bool(ultima_menssagem.lida)

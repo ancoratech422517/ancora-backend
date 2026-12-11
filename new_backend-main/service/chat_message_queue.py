@@ -10,6 +10,7 @@ from models.database import Menssagens, db
 from redis_client import get_redis
 from routes.websocket import socketio
 from service.chat_history_cache import invalidate_chat_history
+from service.chat_message_format import format_chat_message_preview
 
 
 logger = logging.getLogger(__name__)
@@ -110,7 +111,7 @@ def _emitir_mensagem_persistida(payload, mensagem_id):
             "quantidade": quantidade,
             "id_amigo": payload["id_remitente"],
             "nossa_sala": payload["nossa_sala"],
-            "nova_menssagem": payload["menssagem"],
+            "nova_menssagem": format_chat_message_preview(payload["menssagem"]),
             "horario_formatado": payload["data_envio"],
             "ultima_menssagem_remitente_id": payload["id_remitente"],
             "ultima_menssagem_lida": False,
@@ -208,7 +209,9 @@ def _enviar_push(app, mensagem):
             enviar_notificacao_pushy(
                 mensagem["id_destinatario"],
                 mensagem["nome_remitente"] or "Nova mensagem",
-                str(mensagem.get("menssagem") or "Você recebeu uma nova mensagem.")[:160],
+                format_chat_message_preview(
+                    mensagem.get("menssagem") or "Você recebeu uma nova mensagem."
+                )[:160],
                 {
                     "type": "new_message",
                     "sender_id": mensagem["id_remitente"],

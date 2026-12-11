@@ -3,8 +3,9 @@ from unittest.mock import patch
 
 from flask import Flask
 
-from models.database import Amigo, Amizade, Usuario, db
+from models.database import Amigo, Amizade, Registrar_produto, Usuario, db
 from routes.websocket_aceitar_pedido_amizade import Aceitar_pedido_amizade
+from routes.websoket_conectUser import iniciar_conversa_produto
 from service.api_meus_amigos_service import Meus_amigos
 
 
@@ -25,6 +26,7 @@ class FriendshipAcceptanceTests(unittest.TestCase):
                     senha_hash="hash",
                     email="remetente@example.test",
                     data_nascimento="1990-01-01",
+                    codigo_convite="TEST100",
                 ),
                 Usuario(
                     nome="Pessoa que aceitou",
@@ -32,6 +34,7 @@ class FriendshipAcceptanceTests(unittest.TestCase):
                     senha_hash="hash",
                     email="destinatario@example.test",
                     data_nascimento="1990-01-01",
+                    codigo_convite="TEST200",
                 ),
             ])
             db.session.add(Amigo(
@@ -89,6 +92,125 @@ class FriendshipAcceptanceTests(unittest.TestCase):
                 ).count(),
                 0,
             )
+
+    def test_accepting_product_contact_enqueues_product_card_from_buyer(self):
+        with self.app.app_context():
+            product = Registrar_produto(
+                nome_produto="Produto de teste",
+                descricao_produto="Descrição breve",
+                tipo_produto="Categoria",
+                preco_produto="1500",
+                url_imagem_produto="https://images.example.test/product.jpg",
+                nome_vendedor="Pessoa que aceitou",
+                id_usuario=2,
+            )
+            db.session.add(product)
+            db.session.flush()
+            pedido = Amizade.query.filter_by(
+                remetente_id=1,
+                destinatario_id=2,
+                tipo_notificacao="pedido_amizade",
+            ).first()
+            pedido.id_produto = str(product.id)
+            db.session.commit()
+
+            payload = {
+                "ID_destinatario": 1,
+                "ID_remitente": 1,
+                "nome_remitente": "Pessoa que aceitou",
+                "foto_remitente": "foto-2",
+                "foto_destinatario": "foto-1",
+            }
+
+            with patch(
+                "routes.websocket_aceitar_pedido_amizade.emit"
+            ), patch(
+                "routes.websocket_aceitar_pedido_amizade.get_user_id_from_cookie",
+                return_value="2",
+            ), patch(
+                "routes.websocket_aceitar_pedido_amizade.enqueue_product_card_message"
+            ) as enqueue:
+                Aceitar_pedido_amizade(payload)
+
+            enqueue.assert_called_once_with(
+                product,
+                db.session.get(Usuario, 1),
+                db.session.get(Usuario, 2),
+                "sala_1_2",
+            )
+
+    def test_existing_friend_receives_product_card_in_their_chat(self):
+        with self.app.app_context():
+            product = Registrar_produto(
+                nome_produto="Produto de teste",
+                descricao_produto="Descrição breve",
+                tipo_produto="Categoria",
+                preco_produto="1500",
+                url_imagem_produto="product.jpg",
+                nome_vendedor="Pessoa que aceitou",
+                id_usuario=2,
+            )
+            db.session.add(product)
+            db.session.commit()
+
+            with patch(
+                "routes.websoket_conectUser.get_user_id_from_cookie",
+                return_value="1",
+            ), patch(
+                "routes.websoket_conectUser.enqueue_product_card_message"
+            ) as enqueue:
+                enqueue.return_value = {
+                    "client_message_id": "product-message-1",
+                    "menssagem": '{"mimeType":"product/card"}',
+                    "message_id": None,
+                }
+                response = iniciar_conversa_produto({"id_produto": product.id})
+
+            self.assertEqual(response["status"], "sent")
+            self.assertEqual(response["nossa_sala"], "sala_1_2")
+            self.assertEqual(
+                response["mensagem"]["client_message_id"],
+                "product-message-1",
+            )
+            enqueue.assert_called_once_with(
+                product,
+                db.session.get(Usuario, 1),
+                db.session.get(Usuario, 2),
+                "sala_1_2",
+            )
+
+    def test_non_friend_product_contact_attaches_product_to_friend_request(self):
+        with self.app.app_context():
+            Amigo.query.delete()
+            product = Registrar_produto(
+                nome_produto="Produto de teste",
+                descricao_produto="Descrição breve",
+                tipo_produto="Categoria",
+                preco_produto="1500",
+                url_imagem_produto="product.jpg",
+                nome_vendedor="Pessoa que aceitou",
+                id_usuario=2,
+            )
+            db.session.add(product)
+            db.session.commit()
+
+            with patch(
+                "routes.websoket_conectUser.get_user_id_from_cookie",
+                return_value="1",
+            ), patch(
+                "routes.websoket_conectUser.emit"
+            ), patch(
+                "routes.websoket_conectUser.enviar_notificacao_pushy"
+            ):
+                response = iniciar_conversa_produto({"id_produto": product.id})
+
+            pedido = Amizade.query.filter_by(
+                remetente_id=1,
+                destinatario_id=2,
+                tipo_notificacao="pedido_amizade",
+            ).first()
+            self.assertEqual(response["status"], "request_pending")
+            self.assertEqual(pedido.id_produto, str(product.id))
 
 
 if __name__ == "__main__":

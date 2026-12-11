@@ -29,6 +29,7 @@ class UserListSecurityTests(unittest.TestCase):
                     senha_hash="hash",
                     email="logada@example.test",
                     data_nascimento="1990-01-01",
+                    codigo_convite="TESTUSER000001",
                 ),
                 Usuario(
                     nome="Outro usuário",
@@ -36,6 +37,7 @@ class UserListSecurityTests(unittest.TestCase):
                     senha_hash="hash",
                     email="outro@example.test",
                     data_nascimento="1990-01-01",
+                    codigo_convite="TESTUSER000002",
                 ),
             ])
             db.session.commit()

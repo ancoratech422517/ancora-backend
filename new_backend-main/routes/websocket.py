@@ -1,6 +1,7 @@
 import os
 
 from flask_socketio import SocketIO
+from service.frontend_origin import configured_frontend_origin
 
 
 CORS_ALLOWED_ORIGINS = [
@@ -8,6 +9,9 @@ CORS_ALLOWED_ORIGINS = [
     "https://ancora-oficial-ao.netlify.app",
     "https://ancora-ecommerc-tawny.vercel.app",
 ]
+frontend_origin = configured_frontend_origin()
+if frontend_origin and frontend_origin not in CORS_ALLOWED_ORIGINS:
+    CORS_ALLOWED_ORIGINS.append(frontend_origin)
 if os.environ.get("DEBUG", "False").strip().lower() in {"1", "true", "yes"}:
     CORS_ALLOWED_ORIGINS.extend([
         "http://localhost:5173",

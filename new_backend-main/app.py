@@ -8,7 +8,7 @@ monkey.patch_all()
 from flask import Flask, jsonify, request
 from werkzeug.exceptions import HTTPException
 from flask_cors import CORS
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 from ancorashield.auth.rate_limit import RateLimiter
 from models.database import db
 from service.database_schema import ensure_columns
@@ -17,6 +17,11 @@ from service.security_audit import initialize_security_audit
 from service.security_tokens import initialize_api_security, protect_private_routes
 from service.lifecycle_cleanup import iniciar_limpeza_periodica
 from service.chat_message_queue import iniciar_worker_persistencia_mensagens
+from service.frontend_origin import configured_frontend_origin
+from service.product_catalog_seed import (
+    start_official_catalog_image_worker,
+    sync_official_product_catalog,
+)
 from flask_talisman import Talisman
 from flask_migrate import Migrate
 import cloudinary
@@ -76,6 +81,7 @@ from routes.api_nitificacao_visualizada import notificacao_visualizada
 from routes.api_meus_amigos import meus_amigos
 from routes.api_get_quantidade_menssagem import quantidade_menssagem
 from routes.api_registrar_produto import registrar_produto
+from routes.api_importar_produtos_pdf import importar_produtos_pdf
 from routes.api_buscar_produtos_usuario import buscar_produto_Usuario
 from routes.api_upload_file import upload_bp
 from routes.api_crm import crm_bp
@@ -152,6 +158,9 @@ CORS_ORIGINS = [
     "https://ancora-oficial-ao.netlify.app",
     "https://ancora-ecommerc-tawny.vercel.app",
 ]
+frontend_origin = configured_frontend_origin()
+if frontend_origin and frontend_origin not in CORS_ORIGINS:
+    CORS_ORIGINS.append(frontend_origin)
 if DEBUG:
     CORS_ORIGINS.extend([
         "http://127.0.0.1:5000",
@@ -166,7 +175,7 @@ if DEBUG:
 CORS(app, resources={r"/*": {
     "origins": CORS_ORIGINS,
     "supports_credentials": True,
-    "methods": ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    "methods": ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     "allow_headers": ["Content-Type", "Authorization"]
 }})
 
@@ -273,6 +282,29 @@ app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['SECRET_KEY'] = SECRET_KEY
 app.config['FRONTEND_URL'] = os.getenv('FRONTEND_URL') or 'https://ancora-ecommerc-tawny.vercel.app'
 app.config['DIZANPAY_API_KEY'] = os.getenv('DIZANPAY_API_KEY')
+app.config['API_KEY_SERPER'] = os.getenv('API_KEY_SERPER')
+app.config['OFFICIAL_STORE_NAME'] = os.getenv(
+    'OFFICIAL_STORE_NAME',
+    'Âncora Ecommerce',
+)
+app.config['OFFICIAL_STORE_EMAIL'] = os.getenv(
+    'OFFICIAL_STORE_EMAIL',
+    'ancoranew18@gmail.com',
+).strip().lower()
+backend_root = os.path.dirname(os.path.abspath(__file__))
+repository_root = (
+    os.path.dirname(backend_root)
+    if os.path.basename(backend_root).lower() == "new_backend-main"
+    else backend_root
+)
+app.config['OFFICIAL_CATALOG_PDF_DIR'] = os.getenv(
+    'OFFICIAL_CATALOG_PDF_DIR',
+    os.path.join(repository_root, 'ancora', 'src', 'assets', 'produtos'),
+)
+app.config['OFFICIAL_CATALOG_MANIFEST'] = os.getenv(
+    'OFFICIAL_CATALOG_MANIFEST',
+    os.path.join(app.instance_path, 'official-product-catalog.json'),
+)
 app.config['DIZANPAY_WEBHOOK_SECRET'] = os.getenv('DIZANPAY_WEBHOOK_SECRET')
 app.config['DIZANPAY_WEBHOOK_URL'] = (
     os.getenv('DIZANPAY_WEBHOOK_URL')
@@ -327,6 +359,19 @@ def setup_database():
         try:
             db.create_all()
 
+            if db.engine.dialect.name == "postgresql":
+                for table_name in ("Produto_usuario", "Pedidos_produtos"):
+                    product_columns = {
+                        column["name"]: column["type"]
+                        for column in inspect(db.engine).get_columns(table_name)
+                    }
+                    if getattr(product_columns.get("nome_produto"), "length", None) is not None:
+                        with db.engine.begin() as connection:
+                            connection.execute(text(
+                                f'ALTER TABLE "{table_name}" '
+                                'ALTER COLUMN "nome_produto" TYPE TEXT'
+                            ))
+
             colunas_anexo = {
                 "file_url": "TEXT",
                 "public_id": "TEXT",
@@ -351,7 +396,15 @@ def setup_database():
                 "image_source_url": "TEXT",
                 "image_creator": "VARCHAR(200)",
                 "image_license": "VARCHAR(120)",
+                "quantidade_estoque": "INTEGER",
+                "seed_source": "VARCHAR(255)",
             })
+            with db.engine.begin() as connection:
+                connection.execute(text(
+                    'CREATE UNIQUE INDEX IF NOT EXISTS '
+                    'uq_product_catalog_seed_source '
+                    'ON "Produto_usuario" ("seed_source")'
+                ))
             ensure_columns(db.engine, "Agendar_Live_Turma", {
                 "live_vazia_em": "TIMESTAMP",
             })
@@ -364,6 +417,12 @@ def setup_database():
                     "SET criado_em = CURRENT_TIMESTAMP WHERE criado_em IS NULL"
                 ))
 
+            _, catalog_created, catalog_updated = sync_official_product_catalog()
+            print(
+                "✅ Catálogo oficial sincronizado: "
+                f"{catalog_created + catalog_updated} produtos "
+                f"({catalog_created} novos, {catalog_updated} atualizados)."
+            )
             print("✅ Banco de dados inicializado com sucesso!")
         except Exception as e:
             print(f"❌ Erro ao inicializar banco: {e}")
@@ -371,6 +430,7 @@ def setup_database():
 
 # Executa a inicialização do banco fora do __main__ para funcionar no deploy
 setup_database()
+start_official_catalog_image_worker(app)
 
 # ===================== REGISTO DOS BLUEPRINTS =====================
 app.register_blueprint(registrar)
@@ -381,6 +441,7 @@ app.register_blueprint(notificacao_visualizada)
 app.register_blueprint(meus_amigos)
 app.register_blueprint(quantidade_menssagem)
 app.register_blueprint(registrar_produto)
+app.register_blueprint(importar_produtos_pdf)
 app.register_blueprint(buscar_produto_Usuario)
 app.register_blueprint(upload_bp)
 app.register_blueprint(crm_bp)
@@ -435,7 +496,12 @@ if __name__ == '__main__':
     print("=" * 70)
     print("🚀 Servidor Flask + SocketIO iniciado!")
     print(f"🌍 Porta: {PORT} | Debug: {DEBUG}")
-    print(f"🔗 Banco: Neon (PostgreSQL)")
+    database_label = (
+        "Neon (PostgreSQL)"
+        if "postgresql" in DATABASE_URL.lower()
+        else "SQLite local"
+    )
+    print(f"🔗 Banco: {database_label}")
     print("=" * 70)
 
     socketio.run(app, host="0.0.0.0", port=PORT, debug=DEBUG, allow_unsafe_werkzeug=DEBUG)

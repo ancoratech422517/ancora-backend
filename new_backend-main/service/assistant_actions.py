@@ -31,6 +31,8 @@ from models.database import (
 )
 from routes.api_crm import _serialize, _validate_advertisement, _validate_data
 from service.friend_access import users_are_unblocked_friends
+from service.product_image_curation import build_cleaned_query
+from service.product_pdf_import import curate_remote_product_image
 
 
 ACTION_TOKEN_MAX_AGE = 600
@@ -400,7 +402,7 @@ def _safe_image_candidate(candidate, provider):
     }
 
 
-def _select_diverse_images(candidates, limit=3):
+def _select_diverse_images(candidates, limit=3, randomize=True):
     unique_candidates = []
     seen_urls = set()
     for candidate in candidates:
@@ -408,10 +410,28 @@ def _select_diverse_images(candidates, limit=3):
         if image_url and image_url not in seen_urls:
             seen_urls.add(image_url)
             unique_candidates.append(candidate)
+    if not randomize:
+        return unique_candidates[:limit]
     return random.SystemRandom().sample(
         unique_candidates,
         k=min(limit, len(unique_candidates)),
     )
+
+
+def _curate_product_image_candidates(images, product):
+    curated = []
+    for image in images[:2]:
+        try:
+            approved = curate_remote_product_image(image, product)
+        except Exception as error:
+            current_app.logger.info(
+                "Imagem do assistente não passou pela curadoria (%s).",
+                type(error).__name__,
+            )
+            continue
+        if approved:
+            curated.append(approved)
+    return curated
 
 
 def _search_web_image(query):
@@ -490,7 +510,7 @@ def _search_web_image(query):
     return [candidate] if candidate else []
 
 
-def search_public_images(query):
+def search_public_images(query, randomize=True):
     query = _string_value({"query": query}, "query", "pesquisa de imagem", 120)
     errors = []
     candidates = []
@@ -520,7 +540,7 @@ def search_public_images(query):
             if candidate:
                 candidates.append(candidate)
         if len(candidates) >= 3:
-            return _select_diverse_images(candidates)
+            return _select_diverse_images(candidates, randomize=randomize)
     except (requests.RequestException, ValueError) as error:
         errors.append(error)
 
@@ -558,7 +578,7 @@ def search_public_images(query):
     except (requests.RequestException, ValueError) as error:
         errors.append(error)
     if candidates:
-        return _select_diverse_images(candidates)
+        return _select_diverse_images(candidates, randomize=randomize)
 
     web_candidates = _search_web_image(query)
     if web_candidates:
@@ -568,9 +588,9 @@ def search_public_images(query):
     return []
 
 
-def _try_search_public_images(query):
+def _try_search_public_images(query, randomize=True):
     try:
-        return search_public_images(query)
+        return search_public_images(query, randomize=randomize)
     except AssistantImageSearchError:
         current_app.logger.info("Pesquisa de imagem indisponível; será oferecido carregamento local.")
         return []
@@ -1009,7 +1029,16 @@ def prepare_assistant_action(user_id, tool_name, raw_arguments):
                 "preco_produto": _string_value(raw_arguments, "preco_produto", "preço", 100),
                 "image_query": _string_value(raw_arguments, "image_query", "pesquisa da imagem", 120),
             }
-            images = _try_search_public_images(data.pop("image_query"))
+            data.pop("image_query")
+            product_context = {
+                "nome": data["nome_produto"],
+                "tipo": data["tipo_produto"],
+                "descricao": data["descricao_produto"],
+            }
+            images = _try_search_public_images(
+                build_cleaned_query(product_context), randomize=False
+            )
+            images = _curate_product_image_candidates(images, product_context)
             requires_image = True
         elif action_type == "publicacao":
             data = {

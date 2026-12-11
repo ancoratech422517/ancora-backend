@@ -1,11 +1,23 @@
+import warnings
 import tempfile
 import unittest
-from flask import Flask
+from datetime import datetime, timedelta, timezone
 
-from models.database import Registrar_produto, Turma_Aula, Usuario, db
+from flask import Flask
+from sqlalchemy.exc import SAWarning
+
+from models.database import (
+    Registrar_produto,
+    SocialStory,
+    SocialStoryView,
+    Turma_Aula,
+    Usuario,
+    db,
+)
 from routes.api_buscar_turma_usuario import turma_usuario
 from routes.api_todos_produtos import Todos_produtos
 from routes.api_social import social_bp
+from service.lifecycle_cleanup import limpar_dados_expirados
 from service.security_tokens import ACCESS_TOKEN_MANAGER_KEY, protect_private_routes
 from tests.security_test_utils import configure_test_security
 
@@ -38,6 +50,7 @@ class SocialApiTests(unittest.TestCase):
                     senha_hash="hash",
                     email="um@example.test",
                     data_nascimento="1990-01-01",
+                    codigo_convite="SOCIALUSER000001",
                     foto_usuario_blurhash="LKO2?U%2Tw=w]~RBVZRi};RPxuwH",
                 ),
                 Usuario(
@@ -46,6 +59,7 @@ class SocialApiTests(unittest.TestCase):
                     senha_hash="hash",
                     email="dois@example.test",
                     data_nascimento="1990-01-01",
+                    codigo_convite="SOCIALUSER000002",
                 ),
             ])
             db.session.commit()
@@ -180,6 +194,44 @@ class SocialApiTests(unittest.TestCase):
             json={"texto": "Hash inválido", "media_blurhash": "invalid!"},
         )
         self.assertEqual(invalid.status_code, 400)
+
+    def test_expired_story_cleanup_uses_select_without_sqlalchemy_coercion_warning(self):
+        agora = datetime.now(timezone.utc).replace(tzinfo=None)
+        with self.app.app_context():
+            expirado = SocialStory(
+                user_id=1,
+                texto="Story expirado",
+                expira_em=agora - timedelta(hours=1),
+            )
+            ativo = SocialStory(
+                user_id=1,
+                texto="Story ativo",
+                expira_em=agora + timedelta(hours=1),
+            )
+            db.session.add_all([expirado, ativo])
+            db.session.flush()
+            expirado_id = expirado.id
+            ativo_id = ativo.id
+            db.session.add(SocialStoryView(story_id=expirado.id, user_id=2))
+            db.session.commit()
+
+            with warnings.catch_warnings(record=True) as captured:
+                warnings.simplefilter("always", SAWarning)
+                removidos = limpar_dados_expirados()
+
+            self.assertEqual(removidos, (0, 1, 0))
+            self.assertIsNone(db.session.get(SocialStory, expirado_id))
+            self.assertIsNotNone(db.session.get(SocialStory, ativo_id))
+            self.assertEqual(
+                db.session.query(SocialStoryView)
+                .filter_by(story_id=expirado_id)
+                .count(),
+                0,
+            )
+            self.assertFalse(any(
+                "Coercing Subquery object" in str(item.message)
+                for item in captured
+            ))
 
 
 if __name__ == "__main__":

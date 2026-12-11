@@ -24,6 +24,126 @@ login_bp = Blueprint("login", __name__)
 FRONTEND_URL = "https://ancora-oficial-ao.netlify.app"
 
 
+def _official_store_email():
+    return current_app.config["OFFICIAL_STORE_EMAIL"].strip().lower()
+
+
+@login_bp.route("/api/auth/official-store/request-code", methods=["POST"])
+def request_official_store_login_code():
+    dados = request.get_json(silent=True)
+    email_value = dados.get("email") if isinstance(dados, dict) else None
+    email = email_value.strip().lower() if isinstance(email_value, str) else ""
+    if email != _official_store_email():
+        return jsonify({"status": False, "message": "Email não autorizado."}), 403
+
+    usuario = Usuario.query.filter(
+        db.func.lower(Usuario.email) == email
+    ).first()
+    if not usuario:
+        return jsonify({"status": False, "message": "Conta oficial não encontrada."}), 503
+
+    try:
+        send_verification_code(email, "official_store_login")
+    except VerificationRateLimit as error:
+        return jsonify({"status": False, "message": str(error)}), 429
+    except EmailDeliveryError:
+        current_app.logger.warning("Falha ao enviar código de acesso da loja oficial.")
+        return jsonify({
+            "status": False,
+            "message": "Não foi possível enviar o código. Tente novamente mais tarde.",
+        }), 503
+    except Exception:
+        current_app.logger.exception("Falha ao iniciar acesso à loja oficial")
+        return jsonify({
+            "status": False,
+            "message": "Não foi possível enviar o código. Tente novamente mais tarde.",
+        }), 503
+
+    return jsonify({
+        "status": True,
+        "message": "Enviámos um código de 6 dígitos para o email oficial.",
+    }), 200
+
+
+@login_bp.route("/api/auth/official-store/confirm", methods=["POST"])
+def confirm_official_store_login():
+    dados = request.get_json(silent=True)
+    email_value = dados.get("email") if isinstance(dados, dict) else None
+    codigo_value = dados.get("codigo") if isinstance(dados, dict) else None
+    email = email_value.strip().lower() if isinstance(email_value, str) else ""
+    codigo = codigo_value.strip() if isinstance(codigo_value, str) else ""
+    if (
+        email != _official_store_email()
+        or not codigo.isdigit()
+        or len(codigo) != 6
+    ):
+        return jsonify({"status": False, "message": "Email ou código inválido."}), 400
+
+    try:
+        challenge = verify_code(email, "official_store_login", codigo)
+        usuario = Usuario.query.filter(
+            db.func.lower(Usuario.email) == email
+        ).first()
+        if not usuario:
+            return jsonify({"status": False, "message": "Código inválido ou expirado."}), 400
+
+        access_token = issue_access_token(usuario.id)
+        refresh_token = issue_and_store_refresh_token(usuario.id)
+        db.session.delete(challenge)
+        db.session.commit()
+        record_security_event("auth.official_store.login.succeeded", {
+            "user_id": usuario.id,
+        })
+
+        response = make_response(jsonify({
+            "status": "True",
+            "menssagem": "Conta Âncora Ecommerce autenticada.",
+            "access_token": access_token,
+            "expires_in": 900,
+            "id": usuario.id,
+            "nome": usuario.nome,
+            "telefone": usuario.telefone,
+            "foto_usuario": usuario.foto_usuario,
+            "foto_usuario_blurhash": usuario.foto_usuario_blurhash,
+            "email": usuario.email,
+            "pais": usuario.pais,
+            "provincia": usuario.provincia,
+            "capital": usuario.capital,
+            "bairro": usuario.bairro,
+        }))
+        response.delete_cookie(
+            "token_sessao",
+            secure=True,
+            httponly=True,
+            samesite="None",
+            path="/",
+        )
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["Pragma"] = "no-cache"
+        response.set_cookie(
+            "refresh_token",
+            refresh_token,
+            max_age=60 * 60 * 24 * 7,
+            httponly=True,
+            secure=True,
+            samesite="None",
+            path="/",
+        )
+        return response
+    except VerificationAttemptsExceeded as error:
+        return jsonify({"status": False, "message": str(error)}), 429
+    except VerificationError as error:
+        record_security_event("auth.official_store.login.failed", {})
+        return jsonify({"status": False, "message": str(error)}), 400
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception("Falha ao confirmar acesso à loja oficial")
+        return jsonify({
+            "status": False,
+            "message": "Não foi possível iniciar sessão.",
+        }), 500
+
+
 @login_bp.route("/api/auth/password-reset/request", methods=["POST"])
 def request_password_reset():
     dados = request.get_json(silent=True)

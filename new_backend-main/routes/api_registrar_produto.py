@@ -91,6 +91,7 @@ def registrarProduto():
             "descricao": novo_produto.descricao_produto,
             "tipo": novo_produto.tipo_produto,
             "preco": novo_produto.preco_produto,
+            "quantidade_estoque": novo_produto.quantidade_estoque,
             "url_imagem_produto": novo_produto.url_imagem_produto,
             "url_imagem_produto_blurhash": novo_produto.url_imagem_produto_blurhash,
             "image_source_url": novo_produto.image_source_url,

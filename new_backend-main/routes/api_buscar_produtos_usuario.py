@@ -26,6 +26,7 @@ def buscar_produto_usuario(id_usuario):
                 "descricao_produto": produto.descricao_produto,
                 "tipo_produto": produto.tipo_produto,
                 "preco_produto": produto.preco_produto,
+                "quantidade_estoque": produto.quantidade_estoque,
                 "url_imagem_produto": produto.url_imagem_produto,
                 "url_imagem_produto_blurhash": produto.url_imagem_produto_blurhash,
                 "image_source_url": produto.image_source_url,

@@ -126,14 +126,16 @@ class Menssagens(db.Model):
 class Registrar_produto(db.Model):
     __tablename__ = "Produto_usuario"
     id = db.Column(db.Integer, primary_key=True)
-    nome_produto = db.Column(db.String(100), nullable=False)
+    nome_produto = db.Column(db.Text, nullable=False)
     descricao_produto = db.Column(db.Text, nullable=False)
     tipo_produto = db.Column(db.Text, nullable=False)
     preco_produto = db.Column(db.Text, nullable=False)
+    quantidade_estoque = db.Column(db.Integer, nullable=True)
     url_imagem_produto = db.Column(db.Text, nullable=False)
     image_source_url = db.Column(db.Text, nullable=True)
     image_creator = db.Column(db.String(200), nullable=True)
     image_license = db.Column(db.String(120), nullable=True)
+    seed_source = db.Column(db.String(255), nullable=True)
     nome_vendedor = db.Column(db.Text, nullable=False)
     id_usuario = db.Column(db.Integer, db.ForeignKey("usuarios.id"), nullable=False)
     preferencia_usuario = db.Column(db.Text, nullable=False, default="todos")
@@ -148,10 +150,26 @@ class Registrar_produto(db.Model):
 
     dados_usuario = db.relationship("Usuario", foreign_keys=[id_usuario])
 
+
+class ImportacaoProdutos(db.Model):
+    __tablename__ = "importacao_produtos"
+
+    id = db.Column(db.String(36), primary_key=True)
+    id_usuario = db.Column(db.Integer, db.ForeignKey("usuarios.id"), nullable=False, index=True)
+    produtos = db.Column(db.JSON, nullable=False)
+    estado = db.Column(db.String(16), nullable=False, default="pendente")
+    criado_em = db.Column(
+        db.DateTime,
+        nullable=False,
+        default=_utcnow_naive,
+        server_default=db.func.current_timestamp(),
+    )
+
+
 class Pedidos_Produto(db.Model):
     __tablename__ = "Pedidos_produtos"
     id = db.Column(db.Integer, primary_key=True)
-    nome_produto = db.Column(db.String(100), nullable=False)
+    nome_produto = db.Column(db.Text, nullable=False)
     nome_cliente = db.Column(db.Text, nullable=False)
     preco_produto = db.Column(db.Text, nullable=False)
     id_cliente = db.Column(db.Integer, db.ForeignKey("usuarios.id"), nullable=False)

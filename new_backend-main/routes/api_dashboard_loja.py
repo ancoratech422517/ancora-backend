@@ -185,7 +185,7 @@ def obter_dashboard_loja():
 
         return jsonify({
             "produtos": len(products),
-            "produtos_detalhe": product_rows[:50],
+            "produtos_detalhe": product_rows,
             "produtos_lista": [
                 {
                     "id": product.id,
@@ -193,6 +193,7 @@ def obter_dashboard_loja():
                     "descricao_produto": product.descricao_produto,
                     "tipo_produto": product.tipo_produto,
                     "preco_produto": product.preco_produto,
+                    "quantidade_estoque": product.quantidade_estoque,
                     "url_imagem_produto": product.url_imagem_produto,
                     "url_imagem_produto_blurhash": product.url_imagem_produto_blurhash,
                     "image_source_url": product.image_source_url,

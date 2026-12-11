@@ -2,8 +2,12 @@ import time
 
 from flask import current_app, request
 from flask_socketio import join_room, emit, disconnect
+from sqlalchemy import and_, or_
 from routes.websocket import socketio
-from models.database import Amizade, db, Amigo, Usuario
+from models.database import Amizade, db, Amigo, Registrar_produto, Usuario
+from service.chat_message_queue import ChatQueueUnavailable
+from service.friend_access import users_are_unblocked_friends
+from service.product_chat import enqueue_product_card_message
 from service.pushy_service import enviar_notificacao_pushy
 from ancorashield.exceptions import AuthenticationError
 from service.security_audit import record_security_event
@@ -175,3 +179,143 @@ def enviar_pedido_de_amizade(data):
     }, room=str(id_destinatario))
     
     emit("sucesso_operacao", {"msg": "Pedido enviado"}, room=request.sid)
+
+
+@socketio.on("iniciar_conversa_produto")
+def iniciar_conversa_produto(data):
+    buyer_id = get_user_id_from_cookie()
+    if not buyer_id or not isinstance(data, dict):
+        return {"success": False, "error": "Dados de contacto inválidos."}
+
+    try:
+        buyer_id = int(buyer_id)
+        product_id = int(data.get("id_produto"))
+    except (TypeError, ValueError):
+        return {"success": False, "error": "Produto inválido."}
+
+    product = db.session.get(Registrar_produto, product_id)
+    buyer = db.session.get(Usuario, buyer_id)
+    if not product or not buyer:
+        return {"success": False, "error": "Produto ou utilizador não encontrado."}
+    if product.id_usuario == buyer_id:
+        return {"success": False, "error": "Não pode iniciar uma conversa consigo mesmo."}
+
+    seller = db.session.get(Usuario, product.id_usuario)
+    if not seller:
+        return {"success": False, "error": "Vendedor do produto não encontrado."}
+
+    friendship = Amigo.query.filter_by(
+        id_usuario=buyer_id,
+        id_amigo=seller.id,
+    ).first() or Amigo.query.filter_by(
+        id_usuario=seller.id,
+        id_amigo=buyer_id,
+    ).first()
+
+    if friendship:
+        if not users_are_unblocked_friends(buyer_id, seller.id):
+            return {"success": False, "error": "Esta conversa está bloqueada."}
+        if not friendship.nossa_sala:
+            return {"success": False, "error": "A conversa com o vendedor não está disponível."}
+        try:
+            queued_message = enqueue_product_card_message(
+                product,
+                buyer,
+                seller,
+                friendship.nossa_sala,
+            )
+        except (ChatQueueUnavailable, ValueError) as error:
+            return {"success": False, "error": str(error)}
+        return {
+            "success": True,
+            "status": "sent",
+            "nossa_sala": friendship.nossa_sala,
+            "id_amigo": seller.id,
+            "nome_amigo": seller.nome,
+            "foto_amigo": seller.foto_usuario,
+            "mensagem": queued_message,
+        }
+
+    pending_request = Amizade.query.filter(
+        Amizade.tipo_notificacao == "pedido_amizade",
+        Amizade.status == "pendente",
+        or_(
+            and_(
+                Amizade.remetente_id == buyer_id,
+                Amizade.destinatario_id == seller.id,
+            ),
+            and_(
+                Amizade.remetente_id == seller.id,
+                Amizade.destinatario_id == buyer_id,
+            ),
+        ),
+    ).first()
+
+    is_new_request = pending_request is None
+    if pending_request is None:
+        pending_request = Amizade(
+            remetente_id=buyer_id,
+            destinatario_id=seller.id,
+            status="pendente",
+            foto_usuario=buyer.foto_usuario or "none",
+            tipo_notificacao="pedido_amizade",
+        )
+        db.session.add(pending_request)
+    elif pending_request.id_produto not in (None, "", "none", str(product.id)):
+        return {
+            "success": False,
+            "error": "Já existe um pedido pendente associado a outro produto.",
+        }
+
+    pending_request.id_produto = str(product.id)
+    pending_request.nome_produto = product.nome_produto
+    pending_request.preco_produto = product.preco_produto
+    pending_request.imagem_produto = product.url_imagem_produto or "none"
+
+    try:
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception("Falha ao iniciar conversa sobre produto")
+        return {
+            "success": False,
+            "error": "Não foi possível enviar o pedido ao vendedor.",
+        }
+
+    if is_new_request:
+        mensagem = f"{buyer.nome} quer conversar sobre o produto {product.nome_produto}"
+        enviar_notificacao_pushy(
+            seller.id,
+            "Interesse num produto",
+            mensagem,
+            {
+                "type": "notification",
+                "notification_type": "pedido_amizade",
+                "sender_id": buyer_id,
+                "product_id": product.id,
+            },
+            enviar_para_online=True,
+        )
+        emit(
+            "receber_notificacao",
+            {
+                "id": pending_request.id,
+                "de_id": buyer_id,
+                "nome_remetente": buyer.nome,
+                "mensagem": mensagem,
+                "tipo_notificacao": "pedido_amizade",
+                "foto_usuario": buyer.foto_usuario or "none",
+                "status": "pendente",
+                "id_produto": product.id,
+                "nome_produto": product.nome_produto,
+                "preco_produto": product.preco_produto,
+                "imagem_produto": product.url_imagem_produto,
+            },
+            room=str(seller.id),
+        )
+
+    return {
+        "success": True,
+        "status": "request_pending",
+        "message": "Pedido enviado. O cartão será partilhado quando o vendedor aceitar.",
+    }

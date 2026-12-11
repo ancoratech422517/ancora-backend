@@ -63,13 +63,17 @@ def _send_email(email, purpose, code):
     use_ssl = os.getenv("SMTP_USE_SSL", "false").strip().lower() in {
         "1", "true", "yes",
     }
-    purpose_text = (
-        "confirmar o seu registo"
-        if purpose == "registration"
-        else "redefinir a sua senha"
-    )
+    purpose_text = {
+        "registration": "confirmar o seu registo",
+        "password_reset": "redefinir a sua senha",
+        "official_store_login": "iniciar sessão na conta Âncora Ecommerce",
+    }.get(purpose, "confirmar a sua conta")
     message = EmailMessage()
-    message["Subject"] = "Código de confirmação Âncora"
+    message["Subject"] = (
+        "Código de acesso Âncora Ecommerce"
+        if purpose == "official_store_login"
+        else "Código de confirmação Âncora"
+    )
     message["From"] = sender
     message["To"] = email
     message.set_content(

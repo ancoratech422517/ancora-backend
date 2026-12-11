@@ -10,13 +10,16 @@ psycopg2-binary
 python-dotenv
 cloudinary
 requests
+pypdf
+pypdfium2
+pytesseract
+Pillow
 edge-tts
 aiohttp
 flask-talisman
 flask-migrate
 cryptography
 ./vendor/ancorashield
-PyJWT
 livekit-api
 packaging
 redis>=5.0,<7

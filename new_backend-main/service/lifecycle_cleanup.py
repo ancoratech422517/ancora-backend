@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta, timezone
 
 from flask import current_app
+from sqlalchemy import select
 from models.database import (
     Agendar_Live_Turma,
     Adicionar_dados_estado,
@@ -109,9 +110,9 @@ def limpar_dados_expirados():
         Adicionar_dados_estado.criado_em <= limite_estado,
     ).delete(synchronize_session=False)
 
-    stories_expirados = db.session.query(SocialStory.id).filter(
+    stories_expirados = select(SocialStory.id).where(
         SocialStory.expira_em <= agora,
-    ).subquery()
+    )
     db.session.query(SocialStoryView).filter(
         SocialStoryView.story_id.in_(stories_expirados),
     ).delete(synchronize_session=False)

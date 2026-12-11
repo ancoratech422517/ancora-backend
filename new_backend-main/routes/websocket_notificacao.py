@@ -68,11 +68,22 @@ def buscar_notificacoes(usuario_id):
                 "id": notif.id,
                 "de_id": notif.remetente_id,
                 "nome_remetente": remetente.nome,
-                "mensagem": f"{remetente.nome} enviou um pedido de amizade!" if notif.tipo_notificacao == 'pedido_amizade' 
-                             else f"Sua Encomenda foi Confirmada data " if notif.tipo_notificacao == 'compra_produto_cliente'
-                             else f"Você vendeu por {notif.preco_produto}" if notif.tipo_notificacao == "ttttttttttttttttt"
-                             else f"quero fazer parte da sua turma" if notif.tipo_notificacao == "solicitacao"
-                             else f"Convidou você para a turma de" if notif.tipo_notificacao == "convite_turma" else "none",
+                "mensagem": (
+                    f"{remetente.nome} quer conversar sobre {notif.nome_produto}"
+                    if notif.tipo_notificacao == "pedido_amizade"
+                    and notif.id_produto not in (None, "", "none")
+                    else f"{remetente.nome} enviou um pedido de amizade!"
+                    if notif.tipo_notificacao == "pedido_amizade"
+                    else f"Sua Encomenda foi Confirmada data "
+                    if notif.tipo_notificacao == "compra_produto_cliente"
+                    else f"Você vendeu por {notif.preco_produto}"
+                    if notif.tipo_notificacao == "ttttttttttttttttt"
+                    else f"quero fazer parte da sua turma"
+                    if notif.tipo_notificacao == "solicitacao"
+                    else f"Convidou você para a turma de"
+                    if notif.tipo_notificacao == "convite_turma"
+                    else "none"
+                ),
 
                 "data": notif.data_criacao.strftime('%d/%m/%Y %H:%M') if notif.data_criacao else "",
                 "total_notificacao": total_quantidade_notificação,
