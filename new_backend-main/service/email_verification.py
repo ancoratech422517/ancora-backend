@@ -57,8 +57,13 @@ def _smtp_config():
         or os.getenv("SMTP_FROM_EMAIL")
         or username
     ).strip()
-    if not all((host, username, password, sender)):
-        raise EmailDeliveryError("O serviço de email não está configurado.")
+    missing = smtp_missing_variables()
+    if missing:
+        raise EmailDeliveryError(
+            "O serviço de email não está configurado. Variáveis ausentes: "
+            + ", ".join(missing)
+            + "."
+        )
 
     try:
         port = int(os.getenv("SMTP_PORT", "587"))
@@ -82,6 +87,25 @@ def smtp_is_configured():
         return True
     except EmailDeliveryError:
         return False
+
+
+def smtp_missing_variables():
+    missing = []
+    if not (os.getenv("SMTP_HOST") or os.getenv("SMTP_SERVER") or "").strip():
+        missing.append("SMTP_HOST (ou SMTP_SERVER)")
+    if not (os.getenv("SMTP_USERNAME") or os.getenv("SMTP_USER") or "").strip():
+        missing.append("SMTP_USERNAME (ou SMTP_USER)")
+    if not (os.getenv("SMTP_PASSWORD") or "").strip():
+        missing.append("SMTP_PASSWORD")
+    if not (
+        os.getenv("SMTP_FROM")
+        or os.getenv("SMTP_FROM_EMAIL")
+        or os.getenv("SMTP_USERNAME")
+        or os.getenv("SMTP_USER")
+        or ""
+    ).strip():
+        missing.append("SMTP_FROM (ou SMTP_FROM_EMAIL)")
+    return missing
 
 
 def _send_email(email, purpose, code):

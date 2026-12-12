@@ -13,7 +13,9 @@ from service.build_product_catalog import build_product_catalog
 from service.password_security import hash_password
 from service.product_pdf_import import (
     PRODUCT_CATALOG_PARSER_VERSION,
+    ProductImageCurationError,
     find_and_upload_product_image,
+    track_unsplash_download,
 )
 
 
@@ -151,7 +153,12 @@ def _enrich_product_image(app, product_id, api_key):
             product.url_imagem_produto = image["url"]
             product.image_source_url = image.get("source_url")
             product.image_creator = image.get("creator")
+            product.image_license = image.get("license")
             db.session.commit()
+            track_unsplash_download(
+                image.get("download_location"),
+                app.config.get("UNSPLASH_ACCESS_KEY"),
+            )
             try:
                 from routes.websocket import socketio
 
@@ -163,6 +170,7 @@ def _enrich_product_image(app, product_id, api_key):
                         "url_imagem_produto": product.url_imagem_produto,
                         "image_source_url": product.image_source_url,
                         "image_creator": product.image_creator,
+                        "image_license": product.image_license,
                     },
                     namespace="/",
                 )
@@ -171,6 +179,13 @@ def _enrich_product_image(app, product_id, api_key):
                     "Falha ao notificar clientes sobre a imagem do produto oficial %s.",
                     product_id,
                 )
+        except ProductImageCurationError as error:
+            db.session.rollback()
+            app.logger.info(
+                "Sem imagem aprovada para o produto oficial %s: %s",
+                product_id,
+                error.curation_result.get("rejection_reason"),
+            )
         except Exception as error:
             db.session.rollback()
             app.logger.warning(
@@ -210,22 +225,17 @@ def start_official_catalog_image_worker(app):
             return
         _catalog_image_worker_started = True
 
-    api_key = app.config.get("API_KEY_SERPER")
-    cloudinary_credentials = (
-        os.getenv("CLOUDINARY_CLOUD_NAME"),
-        os.getenv("CLOUDINARY_API_KEY"),
-        os.getenv("CLOUDINARY_API_SECRET"),
-    )
-    if not api_key or not all(cloudinary_credentials):
+    access_key = app.config.get("UNSPLASH_ACCESS_KEY")
+    if not access_key:
         app.logger.warning(
-            "A pesquisa e o armazenamento de imagens do catálogo oficial estão "
-            "desativados: faltam credenciais Serper ou Cloudinary."
+            "A pesquisa de imagens do catálogo oficial está desativada: "
+            "falta UNSPLASH_ACCESS_KEY."
         )
         return
 
     worker = threading.Thread(
         target=_process_missing_product_images,
-        args=(app, api_key),
+        args=(app, access_key),
         name="official-catalog-image-enrichment",
         daemon=True,
     )

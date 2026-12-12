@@ -2,8 +2,10 @@
 
 ## Importação de produtos por PDF
 
-Configure `API_KEY_SERPER` no ambiente do backend para pesquisar imagens dos
-produtos. A extração do PDF é feita pelo backend e não chama o Assistente nem
+Configure `UNSPLASH_ACCESS_KEY` no ambiente do backend para pesquisar imagens dos
+produtos através da API oficial do Unsplash. Crie uma aplicação em
+`https://unsplash.com/developers` e use o Access Key no `.env` local e no ambiente
+do Render. A extração do PDF é feita pelo backend e não chama o Assistente nem
 requer `SECRETY_KEY_IA_GROQ`. PDFs com texto são lidos diretamente; páginas
 digitalizadas são convertidas em imagem e lidas por OCR. Cada produto deve ter
 nome e preço, e a quantidade, categoria, descrição e
@@ -38,10 +40,11 @@ Configure `OFFICIAL_STORE_EMAIL` e `OFFICIAL_STORE_NAME` apenas se precisar de
 alterar a identidade da loja; `OFFICIAL_CATALOG_PDF_DIR` permite mudar a pasta
 dos PDFs. O proprietário inicia sessão através de código de seis dígitos enviado
 por email, sem uma senha de acesso à conta oficial. As imagens são pesquisadas
-no Serper e enviadas para o Cloudinary em segundo plano quando as credenciais
-`API_KEY_SERPER`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` e
-`CLOUDINARY_API_SECRET` estão configuradas. Uma falha de imagem é registada no
-log e não impede o carregamento dos produtos.
+no Unsplash e apresentadas através dos URLs oficiais devolvidos pela plataforma.
+O catálogo preserva o crédito do fotógrafo e o link para o seu perfil; ao usar
+uma imagem, o backend também notifica o endpoint de download do Unsplash. A
+pesquisa e o enriquecimento automático do catálogo requerem `UNSPLASH_ACCESS_KEY`.
+Uma falha de imagem é registada no log e não impede o carregamento dos produtos.
 
 ## Confirmação de email e recuperação de senha
 
@@ -51,6 +54,10 @@ Configure o envio SMTP no backend com `SMTP_HOST` (ou `SMTP_SERVER`),
 para servidores com TLS implícito, use `SMTP_USE_SSL=true` e
 `SMTP_USE_TLS=false`. Os códigos expiram após 10 minutos e têm limite de
 tentativas. A senha de registo e a nova senha devem ter pelo menos 6 caracteres.
+Em produção, adicione estas variáveis em **Render → serviço do backend → Environment**;
+o Render não carrega o arquivo `.env` do computador local. O log de inicialização
+e a resposta do cadastro identificam quais nomes estão ausentes, sem imprimir os
+valores secretos.
 
 ## Redis para mensagens
 

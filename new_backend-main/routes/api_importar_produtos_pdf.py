@@ -15,6 +15,7 @@ from service.product_pdf_import import (
     extract_pdf_pages,
     extract_products_from_pages,
     find_and_upload_product_image,
+    track_unsplash_download,
 )
 
 from service.upload_validation import upload_size, validate_extension
@@ -84,6 +85,8 @@ def _preparar_produto(produto, api_key):
         "cloudinary_public_id": imagem.get("public_id"),
         "image_source_url": imagem.get("source_url"),
         "image_creator": imagem.get("creator"),
+        "image_license": imagem.get("license"),
+        "unsplash_download_location": imagem.get("download_location"),
         "curadoria_imagem": imagem.get("curadoria_imagem"),
     }
 
@@ -137,9 +140,9 @@ def preview_importacao_pdf():
     except ValueError as error:
         return jsonify({"error": str(error)}), 400
 
-    api_key = current_app.config.get("API_KEY_SERPER")
-    if not api_key:
-        return jsonify({"error": "A pesquisa de imagens não está configurada no servidor."}), 503
+    access_key = current_app.config.get("UNSPLASH_ACCESS_KEY")
+    if not access_key:
+        return jsonify({"error": "Configure UNSPLASH_ACCESS_KEY para pesquisar imagens."}), 503
 
     try:
         produtos = _extract_and_enrich_products(pdf_bytes)
@@ -150,7 +153,7 @@ def preview_importacao_pdf():
         return jsonify({"error": str(error)}), 422
 
     try:
-        preparados = _preparar_produtos(produtos, api_key)
+        preparados = _preparar_produtos(produtos, access_key)
     except ValueError as error:
         current_app.logger.info("Não foi possível preparar o lote PDF: %s", error)
         return jsonify({"error": str(error)}), 422
@@ -202,6 +205,8 @@ def preview_importacao_pdf():
                 "detalhes": produto["detalhes"],
                 "imagem": produto["url_imagem_produto"],
                 "origem_imagem": produto.get("image_source_url"),
+                "image_creator": produto.get("image_creator"),
+                "image_license": produto.get("image_license"),
                 "curadoria_imagem": produto.get("curadoria_imagem"),
             }
             for produto in preparados
@@ -259,6 +264,7 @@ def confirmar_importacao_pdf():
             quantidade_estoque=produto.get("quantidade_estoque"),
             image_source_url=produto.get("image_source_url"),
             image_creator=produto.get("image_creator"),
+            image_license=produto.get("image_license"),
             nome_vendedor=vendedor.nome,
             id_usuario=user_id,
         )
@@ -272,6 +278,13 @@ def confirmar_importacao_pdf():
         db.session.rollback()
         current_app.logger.exception("Falha ao registar os produtos do lote PDF")
         return jsonify({"error": "Não foi possível registar os produtos."}), 500
+
+    access_key = current_app.config.get("UNSPLASH_ACCESS_KEY")
+    for produto in lote.produtos:
+        track_unsplash_download(
+            produto.get("unsplash_download_location"),
+            access_key,
+        )
 
     socketio.emit("produto_registrado", {
         "id_usuario": user_id,

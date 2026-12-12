@@ -6,7 +6,7 @@ import re
 import socket
 import unicodedata
 from decimal import Decimal, InvalidOperation
-from threading import Lock
+from threading import Lock, Thread
 from urllib.parse import urljoin, urlsplit
 
 import cloudinary.uploader
@@ -23,13 +23,8 @@ from service.product_image_curation import (
 MAX_IMAGE_BYTES = 8 * 1024 * 1024
 MAX_IMAGE_REDIRECTS = 5
 PRODUCT_CATALOG_PARSER_VERSION = 3
-SERPER_IMAGES_URL = "https://google.serper.dev/images"
-PRODUCT_IMAGE_FALLBACK_SITES = (
-    "made-in-china.com",
-    "alibaba.com",
-    "1688.com",
-    "aliexpress.com",
-)
+UNSPLASH_SEARCH_URL = "https://api.unsplash.com/search/photos"
+UNSPLASH_API_HOST = "api.unsplash.com"
 _PDFIUM_LOCK = Lock()
 _LOGGER = logging.getLogger(__name__)
 MAX_QUANTIDADE_ESTOQUE = Decimal("2147483647")
@@ -845,57 +840,69 @@ def extract_products_from_pages(paginas):
     return produtos
 
 
-def find_serper_images(api_key, product, site=None):
+def search_unsplash_product_images(access_key, product, limit=10):
+    if not isinstance(access_key, str) or not access_key.strip():
+        raise ValueError("Configure UNSPLASH_ACCESS_KEY para pesquisar imagens.")
     query = build_cleaned_query(product)
-    if site:
-        query = f"site:{site} {query}"
-    response = requests.post(
-        SERPER_IMAGES_URL,
-        headers={"X-API-KEY": api_key, "Content-Type": "application/json"},
-        json={"q": query, "num": 10, "gl": "ao", "hl": "pt"},
+    response = requests.get(
+        UNSPLASH_SEARCH_URL,
+        headers={"Authorization": f"Client-ID {access_key.strip()}"},
+        params={
+            "query": query,
+            "page": 1,
+            "per_page": max(1, min(int(limit), 30)),
+            "content_filter": "high",
+            "color": "white",
+            "orientation": "squarish",
+        },
         timeout=(3.05, 8),
     )
     response.raise_for_status()
     payload = response.json()
-    if not isinstance(payload, dict):
-        raise ValueError("A pesquisa de imagens devolveu uma resposta inválida.")
-    imagens = payload.get("images", [])
-    if not isinstance(imagens, list):
-        raise ValueError("A pesquisa de imagens devolveu uma lista inválida.")
-    resultados = []
-    urls_encontrados = set()
-    for imagem in imagens:
-        if not isinstance(imagem, dict):
+    photos = payload.get("results", []) if isinstance(payload, dict) else None
+    if not isinstance(photos, list):
+        raise ValueError("A pesquisa do Unsplash devolveu uma resposta inválida.")
+
+    candidates = []
+    for photo in photos:
+        if not isinstance(photo, dict):
             continue
-        image_url = imagem.get("imageUrl")
-        thumbnail_url = imagem.get("thumbnailUrl")
-        if (
-            isinstance(image_url, str)
-            and image_url.startswith("https://")
-            and image_url not in urls_encontrados
+        urls = photo.get("urls") if isinstance(photo.get("urls"), dict) else {}
+        links = photo.get("links") if isinstance(photo.get("links"), dict) else {}
+        user = photo.get("user") if isinstance(photo.get("user"), dict) else {}
+        user_links = user.get("links") if isinstance(user.get("links"), dict) else {}
+        image_url = urls.get("regular")
+        profile_url = user_links.get("html")
+        download_location = links.get("download_location")
+        if not all(
+            isinstance(value, str) and value.startswith("https://")
+            for value in (image_url, profile_url, download_location)
         ):
-            urls_encontrados.add(image_url)
-            if (
-                not isinstance(thumbnail_url, str)
-                or not thumbnail_url.startswith("https://")
-                or thumbnail_url == image_url
-            ):
-                thumbnail_url = None
-            resultados.append({
-                "image_url": image_url,
-                "thumbnail_url": thumbnail_url,
-                "source_url": imagem.get("link"),
-                "creator": imagem.get("source"),
-                "title": imagem.get("title") or imagem.get("alt") or "",
-            })
-    return resultados
-
-
-def find_serper_image(api_key, product):
-    imagens = find_serper_images(api_key, product)
-    if not imagens:
-        raise ValueError(f"Não encontrei imagens para «{product['nome']}».")
-    return imagens[0]
+            continue
+        if urlsplit(image_url).hostname != "images.unsplash.com":
+            continue
+        if urlsplit(profile_url).hostname != "unsplash.com":
+            continue
+        if urlsplit(download_location).hostname != UNSPLASH_API_HOST:
+            continue
+        profile_url += (
+            "&" if "?" in profile_url else "?"
+        ) + "utm_source=ancora_ecommerce&utm_medium=referral"
+        candidates.append({
+            "id": photo.get("id"),
+            "url": image_url,
+            "preview_url": urls.get("small") or image_url,
+            "image_url": image_url,
+            "thumbnail_url": urls.get("small"),
+            "source_url": profile_url,
+            "photo_url": links.get("html"),
+            "creator": user.get("name") or user.get("username"),
+            "license": "Unsplash",
+            "provider": "Unsplash",
+            "download_location": download_location,
+            "title": photo.get("alt_description") or photo.get("description") or "",
+        })
+    return candidates
 
 
 def _validar_url_publica(url):
@@ -980,7 +987,10 @@ def upload_product_image(image_url, image_bytes=None):
 
 def curate_remote_product_image(candidate, product):
     candidate_urls = []
-    for url in (candidate.get("url"), candidate.get("preview_url")):
+    for url in (
+        candidate.get("image_url") or candidate.get("url"),
+        candidate.get("thumbnail_url") or candidate.get("preview_url"),
+    ):
         if isinstance(url, str) and url.startswith("https://") and url not in candidate_urls:
             candidate_urls.append(url)
     for index, image_url in enumerate(candidate_urls):
@@ -1013,92 +1023,77 @@ class ProductImageCurationError(ValueError):
         )
 
 
-def find_and_upload_product_image(api_key, product):
-    last_rejection = None
+def _send_unsplash_download_event(download_location, access_key):
     try:
-        images = find_serper_images(api_key, product)
-    except (requests.RequestException, ValueError) as error:
+        if urlsplit(download_location).hostname != UNSPLASH_API_HOST:
+            return
+        response = requests.get(
+            download_location,
+            headers={"Authorization": f"Client-ID {access_key}"},
+            timeout=(3.05, 6),
+        )
+        response.raise_for_status()
+    except Exception as error:
         _LOGGER.warning(
-            "Falha na pesquisa de imagens para um produto (%s).",
+            "Não foi possível notificar o Unsplash sobre a utilização da foto (%s).",
             type(error).__name__,
         )
-        raise ProductImageCurationError({
-            "cleaned_query": build_cleaned_query(product),
-            "image_url": None,
-            "white_background_confirmed": False,
-            "confidence_score": 0.0,
-            "rejection_reason": "A pesquisa de imagens nao conseguiu devolver candidatas para validar.",
-        }) from error
 
-    ranked_images = rank_image_candidates(images, product)[:2]
-    attempted_urls = set()
-    for index, image in enumerate(ranked_images, start=1):
-        candidate_urls = [
-            url for url in (image.get("image_url"), image.get("thumbnail_url"))
-            if isinstance(url, str) and url.startswith("https://")
-        ]
-        downloaded_url = None
-        image_bytes = None
-        for candidate_url in candidate_urls:
-            if candidate_url in attempted_urls:
-                continue
-            attempted_urls.add(candidate_url)
-            try:
-                image_bytes = _download_product_image(candidate_url)
-                downloaded_url = candidate_url
-                break
-            except Exception as error:
-                _LOGGER.info(
-                    "Imagem candidata indisponível (%s/%s, %s).",
-                    index,
-                    len(ranked_images),
-                    type(error).__name__,
-                )
-        if image_bytes is None:
+
+def track_unsplash_download(download_location, access_key):
+    if not isinstance(download_location, str) or not access_key:
+        return
+    Thread(
+        target=_send_unsplash_download_event,
+        args=(download_location, access_key),
+        daemon=True,
+        name="unsplash-download-event",
+    ).start()
+
+
+def curate_unsplash_product_images(access_key, product, limit=3):
+    candidates = search_unsplash_product_images(access_key, product, limit=10)
+    curated = []
+    for candidate in rank_image_candidates(candidates, product):
+        approved = curate_remote_product_image(candidate, product)
+        if approved:
+            curated.append(approved)
+        if len(curated) >= limit:
+            break
+    return curated
+
+
+def find_and_upload_product_image(access_key, product):
+    candidates = search_unsplash_product_images(access_key, product, limit=10)
+    last_rejection = None
+    for candidate in rank_image_candidates(candidates, product)[:3]:
+        image_url = candidate["image_url"]
+        try:
+            image_bytes = _download_product_image(image_url)
+        except Exception as error:
+            _LOGGER.info(
+                "Imagem Unsplash indisponível (%s).",
+                type(error).__name__,
+            )
             continue
-
         metadata = {
-            "title": image.get("title"),
-            "source": image.get("creator"),
-            "source_url": image.get("source_url"),
-            "image_url": downloaded_url,
+            "title": candidate.get("title"),
+            "source": candidate.get("provider"),
+            "source_url": candidate.get("source_url"),
+            "image_url": image_url,
+            "creator": candidate.get("creator"),
         }
-        curation, normalized_bytes = inspect_product_image(
-            image_bytes, product, metadata
-        )
+        curation, _ = inspect_product_image(image_bytes, product, metadata)
         if curation["rejection_reason"] is not None:
             last_rejection = curation
             if "instale Tesseract" in curation["rejection_reason"]:
-                raise ProductImageCurationError(curation)
-            _LOGGER.info(
-                "Imagem rejeitada pela curadoria visual (%s).",
-                curation["rejection_reason"],
-            )
+                break
             continue
-
-        try:
-            uploaded = _upload_product_image_bytes(normalized_bytes)
-        except Exception as error:
-            failed = {
-                **curation,
-                "image_url": None,
-                "rejection_reason": (
-                    "A imagem passou pela curadoria, mas nao foi possivel "
-                    "guardar a versao validada no Cloudinary."
-                ),
-            }
-            _LOGGER.warning(
-                "Falha ao guardar imagem validada no Cloudinary (%s).",
-                type(error).__name__,
-            )
-            raise ProductImageCurationError(failed) from error
-
-        curation["image_url"] = uploaded["url"]
+        curation["image_url"] = image_url
         return {
-            **image,
-            "image_url": downloaded_url,
-            "url": uploaded["url"],
-            "public_id": uploaded["public_id"],
+            **candidate,
+            "url": image_url,
+            "public_id": None,
             "curadoria_imagem": curation,
         }
 
@@ -1109,8 +1104,8 @@ def find_and_upload_product_image(api_key, product):
             "white_background_confirmed": False,
             "confidence_score": 0.0,
             "rejection_reason": (
-                "A pesquisa nao encontrou uma imagem que pudesse ser confirmada "
-                "como foto real do produto, limpa e com fundo branco."
+                "O Unsplash não devolveu uma foto correspondente que pudesse ser "
+                "confirmada com fundo branco, enquadramento e nitidez suficientes."
             ),
         }
     raise ProductImageCurationError(last_rejection)

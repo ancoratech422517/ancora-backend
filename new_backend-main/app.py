@@ -27,10 +27,14 @@ from flask_migrate import Migrate
 import cloudinary
 import cloudinary.uploader
 
-from service.email_verification import smtp_is_configured
+from service.email_verification import smtp_missing_variables
 
-if not smtp_is_configured():
-    print("⚠️ SMTP não configurado — os emails de confirmação não serão enviados.")
+missing_smtp_variables = smtp_missing_variables()
+if missing_smtp_variables:
+    print(
+        "⚠️ SMTP incompleto — variáveis ausentes: "
+        + ", ".join(missing_smtp_variables)
+    )
 else:
     print("✅ Configuração SMTP encontrada.")
 # ===================== CLOUDINARY =====================
@@ -289,7 +293,7 @@ app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['SECRET_KEY'] = SECRET_KEY
 app.config['FRONTEND_URL'] = os.getenv('FRONTEND_URL') or 'https://ancora-ecommerc-tawny.vercel.app'
 app.config['DIZANPAY_API_KEY'] = os.getenv('DIZANPAY_API_KEY')
-app.config['API_KEY_SERPER'] = os.getenv('API_KEY_SERPER')
+app.config['UNSPLASH_ACCESS_KEY'] = os.getenv('UNSPLASH_ACCESS_KEY')
 app.config['OFFICIAL_STORE_NAME'] = os.getenv(
     'OFFICIAL_STORE_NAME',
     'Âncora Ecommerce',

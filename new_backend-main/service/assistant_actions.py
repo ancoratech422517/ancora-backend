@@ -31,8 +31,10 @@ from models.database import (
 )
 from routes.api_crm import _serialize, _validate_advertisement, _validate_data
 from service.friend_access import users_are_unblocked_friends
-from service.product_image_curation import build_cleaned_query
-from service.product_pdf_import import curate_remote_product_image
+from service.product_pdf_import import (
+    curate_unsplash_product_images,
+    track_unsplash_download,
+)
 
 
 ACTION_TOKEN_MAX_AGE = 600
@@ -416,22 +418,6 @@ def _select_diverse_images(candidates, limit=3, randomize=True):
         unique_candidates,
         k=min(limit, len(unique_candidates)),
     )
-
-
-def _curate_product_image_candidates(images, product):
-    curated = []
-    for image in images[:2]:
-        try:
-            approved = curate_remote_product_image(image, product)
-        except Exception as error:
-            current_app.logger.info(
-                "Imagem do assistente não passou pela curadoria (%s).",
-                type(error).__name__,
-            )
-            continue
-        if approved:
-            curated.append(approved)
-    return curated
 
 
 def _search_web_image(query):
@@ -1035,10 +1021,16 @@ def prepare_assistant_action(user_id, tool_name, raw_arguments):
                 "tipo": data["tipo_produto"],
                 "descricao": data["descricao_produto"],
             }
-            images = _try_search_public_images(
-                build_cleaned_query(product_context), randomize=False
+            unsplash_key = current_app.config.get("UNSPLASH_ACCESS_KEY")
+            images = (
+                curate_unsplash_product_images(
+                    unsplash_key,
+                    product_context,
+                    limit=2,
+                )
+                if unsplash_key
+                else []
             )
-            images = _curate_product_image_candidates(images, product_context)
             requires_image = True
         elif action_type == "publicacao":
             data = {
@@ -1385,6 +1377,11 @@ def execute_assistant_action(
             result=result,
         ))
         db.session.commit()
+        if action_type == "produto" and image and image.get("provider") == "Unsplash":
+            track_unsplash_download(
+                image.get("download_location"),
+                current_app.config.get("UNSPLASH_ACCESS_KEY"),
+            )
         if action_type == "mensagem":
             from service.chat_history_cache import invalidate_chat_history
 
