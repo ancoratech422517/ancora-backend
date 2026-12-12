@@ -2,6 +2,9 @@ import os
 from urllib.parse import urlsplit
 
 
+CAPACITOR_ORIGINS = ("capacitor://localhost", "https://localhost")
+
+
 def configured_frontend_origin(frontend_url=None):
     frontend_url = frontend_url if frontend_url is not None else os.getenv("FRONTEND_URL")
     if not frontend_url:

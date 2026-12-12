@@ -1,11 +1,11 @@
 import os
 
 from flask_socketio import SocketIO
-from service.frontend_origin import configured_frontend_origin
+from service.frontend_origin import CAPACITOR_ORIGINS, configured_frontend_origin
 
 
 CORS_ALLOWED_ORIGINS = [
-    "capacitor://localhost",
+    *CAPACITOR_ORIGINS,
     "https://ancora-oficial-ao.netlify.app",
     "https://ancora-ecommerc-tawny.vercel.app",
 ]

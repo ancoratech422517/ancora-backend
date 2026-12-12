@@ -17,7 +17,7 @@ from service.security_audit import initialize_security_audit
 from service.security_tokens import initialize_api_security, protect_private_routes
 from service.lifecycle_cleanup import iniciar_limpeza_periodica
 from service.chat_message_queue import iniciar_worker_persistencia_mensagens
-from service.frontend_origin import configured_frontend_origin
+from service.frontend_origin import CAPACITOR_ORIGINS, configured_frontend_origin
 from flask_talisman import Talisman
 from flask_migrate import Migrate
 import cloudinary
@@ -164,7 +164,7 @@ app = Flask(__name__)
 
 # ===================== CORS =====================
 CORS_ORIGINS = [
-    "capacitor://localhost",
+    *CAPACITOR_ORIGINS,
     "https://ancora-oficial-ao.netlify.app",
     "https://ancora-ecommerc-tawny.vercel.app",
 ]

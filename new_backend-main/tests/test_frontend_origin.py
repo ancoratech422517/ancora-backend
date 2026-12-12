@@ -1,9 +1,15 @@
 import unittest
 
-from service.frontend_origin import configured_frontend_origin
+from service.frontend_origin import CAPACITOR_ORIGINS, configured_frontend_origin
 
 
 class FrontendOriginTests(unittest.TestCase):
+    def test_capacitor_origins_include_android_and_ios_schemes(self):
+        self.assertEqual(
+            CAPACITOR_ORIGINS,
+            ("capacitor://localhost", "https://localhost"),
+        )
+
     def test_extracts_origin_from_frontend_url(self):
         self.assertEqual(
             configured_frontend_origin("https://example.test/app?invite=1"),
