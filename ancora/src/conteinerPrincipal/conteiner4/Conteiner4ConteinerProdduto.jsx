@@ -427,7 +427,7 @@ export default function Conteiner4ConteinerProduto() {
                                         <p>
                                             {loteImportacao
                                                 ? `${loteImportacao.produtos.length} produtos encontrados. Confirme para publicar todos.`
-                                                : "O sistema lê os dados do PDF e prepara as imagens dos produtos automaticamente."}
+                                                : "O sistema lê os dados do PDF e prepara a pré-visualização dos produtos."}
                                         </p>
                                     </div>
                                 </header>
@@ -514,7 +514,7 @@ export default function Conteiner4ConteinerProduto() {
                                 ? "A registar os seus produtos..."
                                 : "A preparar o seu catálogo..."}
                         </strong>
-                        <span>A ler o PDF, encontrar imagens e organizar tudo para si.</span>
+                        <span>A ler o PDF e organizar os produtos para si.</span>
                     </div>
                 </div>
             )}

@@ -1,27 +1,20 @@
-import logging
 import uuid
-from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
 
 import cloudinary.uploader
-import requests
 from flask import Blueprint, current_app, g, jsonify, request
 
 from models.database import ImportacaoProdutos, Registrar_produto, Usuario, db
 from routes.websocket import socketio
 from service.product_pdf_import import (
     PdfOcrUnavailableError,
-    ProductImageCurationError,
     extract_pdf_pages,
     extract_products_from_pages,
-    find_and_upload_product_image,
-    track_unsplash_download,
 )
 
 from service.upload_validation import upload_size, validate_extension
 
 importar_produtos_pdf = Blueprint("importar_produtos_pdf", __name__)
-_LOGGER = logging.getLogger(__name__)
 MAX_PDF_BYTES = 120 * 1024 * 1024
 IMPORT_TTL = timedelta(minutes=30)
 
@@ -49,77 +42,21 @@ def _remover_imagens(public_ids):
         raise RuntimeError("Não foi possível remover todas as imagens temporárias.") from erros[0]
 
 
-def _preparar_produto(produto, api_key):
-    try:
-        imagem = find_and_upload_product_image(api_key, produto)
-    except ProductImageCurationError as error:
-        _LOGGER.info(
-            "Nenhuma imagem de catálogo passou pela curadoria de «%s»: %s",
-            produto.get("nome", "Produto sem nome"),
-            error.curation_result.get("rejection_reason"),
-        )
-        imagem = {
-            "url": "none",
-            "public_id": None,
-            "source_url": None,
-            "creator": None,
-            "curadoria_imagem": error.curation_result,
-        }
-    except (ValueError, requests.RequestException) as error:
-        _LOGGER.warning(
-            "Não foi possível obter imagem para «%s»; o produto seguirá sem foto (%s).",
-            produto.get("nome", "Produto sem nome"),
-            type(error).__name__,
-            exc_info=True,
-        )
-        imagem = {
-            "url": "none",
-            "public_id": None,
-            "source_url": None,
-            "creator": None,
-            "curadoria_imagem": None,
-        }
+def _preparar_produto(produto):
     return {
         **produto,
-        "url_imagem_produto": imagem["url"],
-        "cloudinary_public_id": imagem.get("public_id"),
-        "image_source_url": imagem.get("source_url"),
-        "image_creator": imagem.get("creator"),
-        "image_license": imagem.get("license"),
-        "unsplash_download_location": imagem.get("download_location"),
-        "curadoria_imagem": imagem.get("curadoria_imagem"),
+        "url_imagem_produto": "none",
+        "cloudinary_public_id": None,
+        "image_source_url": None,
+        "image_creator": None,
+        "image_license": None,
+        "unsplash_download_location": None,
+        "curadoria_imagem": None,
     }
 
 
-def _preparar_produtos(produtos, api_key):
-    preparados = {}
-    erros = []
-    with ThreadPoolExecutor(max_workers=4) as executor:
-        for inicio in range(0, len(produtos), 4):
-            lote = produtos[inicio:inicio + 4]
-            tarefas = {
-                executor.submit(_preparar_produto, produto, api_key): inicio + indice
-                for indice, produto in enumerate(lote)
-            }
-            for tarefa in as_completed(tarefas):
-                try:
-                    preparados[tarefas[tarefa]] = tarefa.result()
-                except Exception as error:
-                    erros.append(error)
-            if erros:
-                break
-
-    if erros:
-        try:
-            _remover_imagens([
-                produto["cloudinary_public_id"]
-                for produto in preparados.values()
-                if produto.get("cloudinary_public_id")
-            ])
-        except Exception:
-            current_app.logger.exception("Falha ao limpar imagens de uma importação incompleta")
-        raise erros[0]
-    return [preparados[indice] for indice in range(len(produtos))]
+def _preparar_produtos(produtos):
+    return [_preparar_produto(produto) for produto in produtos]
 
 
 @importar_produtos_pdf.route("/api/produtos/importacao/pdf/preview", methods=["POST"])
@@ -140,10 +77,6 @@ def preview_importacao_pdf():
     except ValueError as error:
         return jsonify({"error": str(error)}), 400
 
-    access_key = current_app.config.get("UNSPLASH_ACCESS_KEY")
-    if not access_key:
-        return jsonify({"error": "Configure UNSPLASH_ACCESS_KEY para pesquisar imagens."}), 503
-
     try:
         produtos = _extract_and_enrich_products(pdf_bytes)
     except PdfOcrUnavailableError as error:
@@ -152,21 +85,7 @@ def preview_importacao_pdf():
     except ValueError as error:
         return jsonify({"error": str(error)}), 422
 
-    try:
-        preparados = _preparar_produtos(produtos, access_key)
-    except ValueError as error:
-        current_app.logger.info("Não foi possível preparar o lote PDF: %s", error)
-        return jsonify({"error": str(error)}), 422
-    except requests.RequestException as error:
-        current_app.logger.warning(
-            "Serviço de pesquisa de imagens indisponível (%s)", type(error).__name__
-        )
-        return jsonify({"error": "A pesquisa de imagens está temporariamente indisponível."}), 503
-    except Exception as error:
-        current_app.logger.warning(
-            "Falha ao preparar imagens do lote PDF (%s)", type(error).__name__
-        )
-        return jsonify({"error": "Não foi possível preparar as imagens dos produtos."}), 503
+    preparados = _preparar_produtos(produtos)
 
     lote_id = str(uuid.uuid4())
     lote = ImportacaoProdutos(
@@ -278,13 +197,6 @@ def confirmar_importacao_pdf():
         db.session.rollback()
         current_app.logger.exception("Falha ao registar os produtos do lote PDF")
         return jsonify({"error": "Não foi possível registar os produtos."}), 500
-
-    access_key = current_app.config.get("UNSPLASH_ACCESS_KEY")
-    for produto in lote.produtos:
-        track_unsplash_download(
-            produto.get("unsplash_download_location"),
-            access_key,
-        )
 
     socketio.emit("produto_registrado", {
         "id_usuario": user_id,

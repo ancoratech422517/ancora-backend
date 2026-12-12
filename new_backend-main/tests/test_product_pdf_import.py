@@ -504,16 +504,6 @@ class ProductPdfImportApiTests(unittest.TestCase):
 
     @patch("routes.api_importar_produtos_pdf.socketio.emit")
     @patch(
-        "routes.api_importar_produtos_pdf.find_and_upload_product_image",
-        return_value={
-            "url": "https://res.cloudinary.com/demo/produto.jpg",
-            "public_id": "produto-1",
-            "image_url": "https://images.example.test/produto.jpg",
-            "source_url": None,
-            "creator": "Loja",
-        },
-    )
-    @patch(
         "routes.api_importar_produtos_pdf._extract_and_enrich_products",
         return_value=[{
             "nome": "Camisa azul",
@@ -526,7 +516,7 @@ class ProductPdfImportApiTests(unittest.TestCase):
         }],
     )
     def test_preview_requires_confirmation_and_batch_is_one_time(
-        self, _extract, _find_and_upload_image, _emit
+        self, _extract, _emit
     ):
         self.authenticate()
         preview = self.prepare_preview()
@@ -557,20 +547,11 @@ class ProductPdfImportApiTests(unittest.TestCase):
         with self.app.app_context():
             produto = db.session.query(Registrar_produto).one()
             self.assertEqual(produto.id_usuario, 1)
-            self.assertEqual(produto.url_imagem_produto, "https://res.cloudinary.com/demo/produto.jpg")
+            self.assertEqual(produto.url_imagem_produto, "none")
             self.assertEqual(produto.preco_produto, "1100")
             self.assertEqual(produto.quantidade_estoque, 4)
 
     @patch("routes.api_importar_produtos_pdf.socketio.emit")
-    @patch(
-        "routes.api_importar_produtos_pdf.find_and_upload_product_image",
-        return_value={
-            "url": "https://images.example.test/produto.jpg",
-            "public_id": None,
-            "source_url": "https://loja.example.test/produto",
-            "creator": "Loja",
-        },
-    )
     @patch(
         "routes.api_importar_produtos_pdf._extract_and_enrich_products",
         return_value=[{
@@ -583,8 +564,8 @@ class ProductPdfImportApiTests(unittest.TestCase):
             "detalhes": "",
         }],
     )
-    def test_preview_and_confirmation_keep_direct_image_url_when_cloudinary_fails(
-        self, _extract, _find_and_upload_image, _emit
+    def test_preview_and_confirmation_keep_product_without_internet_image(
+        self, _extract, _emit
     ):
         self.authenticate()
 
@@ -593,7 +574,7 @@ class ProductPdfImportApiTests(unittest.TestCase):
         self.assertEqual(preview.status_code, 200)
         self.assertEqual(
             preview.get_json()["produtos"][0]["imagem"],
-            "https://images.example.test/produto.jpg",
+            "none",
         )
         response = self.client.post(
             "/api/produtos/importacao/confirmar",
@@ -605,22 +586,12 @@ class ProductPdfImportApiTests(unittest.TestCase):
             product = db.session.query(Registrar_produto).one()
             self.assertEqual(
                 product.url_imagem_produto,
-                "https://images.example.test/produto.jpg",
+                "none",
             )
             self.assertEqual(product.preco_produto, "1100")
             self.assertEqual(product.quantidade_estoque, 1)
 
     @patch("routes.api_importar_produtos_pdf.cloudinary.uploader.destroy")
-    @patch(
-        "routes.api_importar_produtos_pdf.find_and_upload_product_image",
-        return_value={
-            "url": "https://res.cloudinary.com/demo/produto.jpg",
-            "public_id": "produto-cancelado",
-            "image_url": "https://images.example.test/produto.jpg",
-            "source_url": None,
-            "creator": None,
-        },
-    )
     @patch(
         "routes.api_importar_produtos_pdf._extract_and_enrich_products",
         return_value=[{
@@ -633,8 +604,8 @@ class ProductPdfImportApiTests(unittest.TestCase):
             "detalhes": "",
         }],
     )
-    def test_cancel_removes_temporary_image_without_registering_product(
-        self, _extract, _find_and_upload_image, destroy_image
+    def test_cancel_without_temporary_image_does_not_register_product(
+        self, _extract, destroy_image
     ):
         self.authenticate()
         preview = self.prepare_preview()
@@ -646,7 +617,7 @@ class ProductPdfImportApiTests(unittest.TestCase):
         )
 
         self.assertEqual(canceled.status_code, 200)
-        destroy_image.assert_called_once_with("produto-cancelado", resource_type="image")
+        destroy_image.assert_not_called()
         with self.app.app_context():
             self.assertEqual(db.session.query(Registrar_produto).count(), 0)
             self.assertEqual(db.session.get(ImportacaoProdutos, lote_id).estado, "cancelado")
@@ -662,20 +633,9 @@ class ProductPdfImportApiTests(unittest.TestCase):
             "detalhes": "",
         } for indice in range(35)]
 
-        def find_and_upload_image(_api_key, produto):
-            image_name = f"{produto['nome']}.jpg"
-            return {
-                "url": f"https://res.cloudinary.com/demo/{image_name}",
-                "public_id": image_name,
-                "image_url": f"https://images.example.test/{image_name}",
-                "source_url": None,
-                "creator": None,
-            }
-
         self.authenticate()
         with (
             patch("routes.api_importar_produtos_pdf._extract_and_enrich_products", return_value=produtos),
-            patch("routes.api_importar_produtos_pdf.find_and_upload_product_image", side_effect=find_and_upload_image),
             patch("routes.api_importar_produtos_pdf.socketio.emit") as emit_product_registered,
         ):
             preview = self.prepare_preview()

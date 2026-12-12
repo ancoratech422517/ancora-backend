@@ -18,10 +18,6 @@ from service.security_tokens import initialize_api_security, protect_private_rou
 from service.lifecycle_cleanup import iniciar_limpeza_periodica
 from service.chat_message_queue import iniciar_worker_persistencia_mensagens
 from service.frontend_origin import configured_frontend_origin
-from service.product_catalog_seed import (
-    start_official_catalog_image_worker,
-    sync_official_product_catalog,
-)
 from flask_talisman import Talisman
 from flask_migrate import Migrate
 import cloudinary
@@ -29,14 +25,17 @@ import cloudinary.uploader
 
 from service.email_verification import smtp_missing_variables
 
-missing_smtp_variables = smtp_missing_variables()
-if missing_smtp_variables:
-    print(
-        "⚠️ SMTP incompleto — variáveis ausentes: "
-        + ", ".join(missing_smtp_variables)
-    )
+if os.getenv("BREVO_API_KEY", "").strip():
+    print("✅ Configuração da API HTTPS da Brevo encontrada.")
 else:
-    print("✅ Configuração SMTP encontrada.")
+    missing_smtp_variables = smtp_missing_variables()
+    if missing_smtp_variables:
+        print(
+            "⚠️ SMTP incompleto — variáveis ausentes: "
+            + ", ".join(missing_smtp_variables)
+        )
+    else:
+        print("✅ Configuração SMTP encontrada.")
 # ===================== CLOUDINARY =====================
 # ===================== CLOUDINARY - FIX AGRESSIVO =====================
 import sys
@@ -302,20 +301,6 @@ app.config['OFFICIAL_STORE_EMAIL'] = os.getenv(
     'OFFICIAL_STORE_EMAIL',
     'ancoranew18@gmail.com',
 ).strip().lower()
-backend_root = os.path.dirname(os.path.abspath(__file__))
-repository_root = (
-    os.path.dirname(backend_root)
-    if os.path.basename(backend_root).lower() == "new_backend-main"
-    else backend_root
-)
-app.config['OFFICIAL_CATALOG_PDF_DIR'] = os.getenv(
-    'OFFICIAL_CATALOG_PDF_DIR',
-    os.path.join(repository_root, 'ancora', 'src', 'assets', 'produtos'),
-)
-app.config['OFFICIAL_CATALOG_MANIFEST'] = os.getenv(
-    'OFFICIAL_CATALOG_MANIFEST',
-    os.path.join(app.instance_path, 'official-product-catalog.json'),
-)
 app.config['DIZANPAY_WEBHOOK_SECRET'] = os.getenv('DIZANPAY_WEBHOOK_SECRET')
 app.config['DIZANPAY_WEBHOOK_URL'] = (
     os.getenv('DIZANPAY_WEBHOOK_URL')
@@ -428,12 +413,6 @@ def setup_database():
                     "SET criado_em = CURRENT_TIMESTAMP WHERE criado_em IS NULL"
                 ))
 
-            _, catalog_created, catalog_updated = sync_official_product_catalog()
-            print(
-                "✅ Catálogo oficial sincronizado: "
-                f"{catalog_created + catalog_updated} produtos "
-                f"({catalog_created} novos, {catalog_updated} atualizados)."
-            )
             print("✅ Banco de dados inicializado com sucesso!")
         except Exception as e:
             print(f"❌ Erro ao inicializar banco: {e}")
@@ -441,7 +420,6 @@ def setup_database():
 
 # Executa a inicialização do banco fora do __main__ para funcionar no deploy
 setup_database()
-start_official_catalog_image_worker(app)
 
 # ===================== REGISTO DOS BLUEPRINTS =====================
 app.register_blueprint(registrar)

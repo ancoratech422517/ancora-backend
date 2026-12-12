@@ -5,10 +5,12 @@ import secrets
 import smtplib
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
+from email.utils import parseaddr
 from pathlib import Path
 
 from flask import current_app
 from dotenv import load_dotenv
+import requests
 
 from models.database import EmailVerificationCode, db
 
@@ -109,7 +111,22 @@ def smtp_missing_variables():
 
 
 def _send_email(email, purpose, code):
-    host, username, password, sender, port, use_tls, use_ssl = _smtp_config()
+    brevo_api_key = os.getenv("BREVO_API_KEY", "").strip()
+    if brevo_api_key:
+        sender = (
+            os.getenv("SMTP_FROM")
+            or os.getenv("SMTP_FROM_EMAIL")
+            or os.getenv("SMTP_USERNAME")
+            or os.getenv("SMTP_USER")
+            or ""
+        ).strip()
+        if not sender:
+            raise EmailDeliveryError(
+                "Defina SMTP_FROM ou SMTP_FROM_EMAIL para enviar emails pela Brevo."
+            )
+    else:
+        host, username, password, sender, port, use_tls, use_ssl = _smtp_config()
+
     purpose_text = {
         "registration": "confirmar o seu registo",
         "password_reset": "redefinir a sua senha",
@@ -128,6 +145,36 @@ def _send_email(email, purpose, code):
         "O código expira em 10 minutos. Se não fez este pedido, ignore este email."
     )
 
+    if brevo_api_key:
+        sender_email = parseaddr(sender)[1] or sender
+        try:
+            response = requests.post(
+                "https://api.brevo.com/v3/smtp/email",
+                headers={
+                    "accept": "application/json",
+                    "api-key": brevo_api_key,
+                    "content-type": "application/json",
+                },
+                json={
+                    "sender": {"email": sender_email},
+                    "to": [{"email": email}],
+                    "subject": message["Subject"],
+                    "textContent": message.get_content(),
+                },
+                timeout=15,
+            )
+            response.raise_for_status()
+        except requests.RequestException as error:
+            current_app.logger.warning(
+                "Falha ao enviar código pela API HTTPS da Brevo (%s)",
+                type(error).__name__,
+            )
+            raise EmailDeliveryError(
+                "Não foi possível enviar o email. Tente novamente mais tarde."
+            ) from error
+        return
+
+    stage = "connect"
     try:
         smtp_connection = (
             smtplib.SMTP_SSL(host, port, timeout=10)
@@ -136,12 +183,18 @@ def _send_email(email, purpose, code):
         )
         with smtp_connection as smtp:
             if use_tls and not use_ssl:
+                stage = "starttls"
                 smtp.starttls()
+            stage = "login"
             smtp.login(username, password)
+            stage = "send"
             smtp.send_message(message)
     except (OSError, smtplib.SMTPException) as error:
         current_app.logger.warning(
-            "Falha ao enviar código de email (%s)",
+            "Falha SMTP ao enviar código (%s:%s, etapa=%s, %s)",
+            host,
+            port,
+            stage,
             type(error).__name__,
         )
         raise EmailDeliveryError(

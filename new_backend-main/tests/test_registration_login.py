@@ -1,6 +1,8 @@
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
+
+import requests
 
 from flask import Flask
 from werkzeug.security import generate_password_hash
@@ -10,7 +12,7 @@ from routes.api_me import login_bp
 from routes.api_register import registrar
 from service.database_schema import ensure_columns
 from service.api_register import models
-from service.email_verification import _send_email
+from service.email_verification import EmailDeliveryError, _send_email
 from service.password_security import hash_password
 from service.security_tokens import access_token_manager, protect_private_routes
 from tests.security_test_utils import configure_test_security
@@ -306,6 +308,66 @@ class RegistrationLoginTests(unittest.TestCase):
             "test-key-not-real",
         )
         smtp.send_message.assert_called_once()
+
+    def test_brevo_api_key_sends_verification_over_https_instead_of_smtp(self):
+        response = Mock()
+        with (
+            patch.dict(
+                "os.environ",
+                {
+                    "BREVO_API_KEY": "test-api-key",
+                    "SMTP_FROM": "Ancora <mailer@example.test>",
+                },
+                clear=True,
+            ),
+            patch("service.email_verification.requests.post", return_value=response) as post,
+            patch("service.email_verification.smtplib.SMTP") as smtp_factory,
+        ):
+            _send_email("recipient@example.test", "registration", "123456")
+
+        post.assert_called_once_with(
+            "https://api.brevo.com/v3/smtp/email",
+            headers={
+                "accept": "application/json",
+                "api-key": "test-api-key",
+                "content-type": "application/json",
+            },
+            json={
+                "sender": {"email": "mailer@example.test"},
+                "to": [{"email": "recipient@example.test"}],
+                "subject": "Código de confirmação Âncora",
+                "textContent": (
+                    "Use o código 123456 para confirmar o seu registo. "
+                    "O código expira em 10 minutos. Se não fez este pedido, "
+                    "ignore este email.\n"
+                ),
+            },
+            timeout=15,
+        )
+        response.raise_for_status.assert_called_once_with()
+        smtp_factory.assert_not_called()
+
+    def test_brevo_api_failure_does_not_fall_back_to_smtp(self):
+        with (
+            patch.dict(
+                "os.environ",
+                {
+                    "BREVO_API_KEY": "test-api-key",
+                    "SMTP_FROM": "mailer@example.test",
+                },
+                clear=True,
+            ),
+            patch(
+                "service.email_verification.requests.post",
+                side_effect=requests.Timeout,
+            ),
+            patch("service.email_verification.smtplib.SMTP") as smtp_factory,
+            self.app.app_context(),
+        ):
+            with self.assertRaises(EmailDeliveryError):
+                _send_email("recipient@example.test", "registration", "123456")
+
+        smtp_factory.assert_not_called()
 
 
 if __name__ == "__main__":

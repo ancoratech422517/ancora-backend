@@ -48,16 +48,21 @@ Uma falha de imagem é registada no log e não impede o carregamento dos produto
 
 ## Confirmação de email e recuperação de senha
 
-Configure o envio SMTP no backend com `SMTP_HOST` (ou `SMTP_SERVER`),
+Em produção, prefira configurar `BREVO_API_KEY` no ambiente do backend para enviar
+por HTTPS (`api.brevo.com`, porta 443), evitando dependência de conexões SMTP
+bloqueadas pela hospedagem. A chave API da Brevo é diferente da chave SMTP e
+deve ser criada no painel da Brevo. Se `BREVO_API_KEY` não estiver definida,
+o backend mantém o envio SMTP como alternativa.
+
+Para SMTP, configure `SMTP_HOST` (ou `SMTP_SERVER`),
 `SMTP_PORT`, `SMTP_USERNAME` (ou `SMTP_USER`), `SMTP_PASSWORD` e `SMTP_FROM`
 (ou `SMTP_FROM_EMAIL`). O TLS está ativo por padrão;
 para servidores com TLS implícito, use `SMTP_USE_SSL=true` e
 `SMTP_USE_TLS=false`. Os códigos expiram após 10 minutos e têm limite de
 tentativas. A senha de registo e a nova senha devem ter pelo menos 6 caracteres.
-Em produção, adicione estas variáveis em **Render → serviço do backend → Environment**;
+Adicione a chave API ou as variáveis SMTP em **Render → serviço do backend → Environment**;
 o Render não carrega o arquivo `.env` do computador local. O log de inicialização
-e a resposta do cadastro identificam quais nomes estão ausentes, sem imprimir os
-valores secretos.
+identifica se há uma configuração de envio disponível, sem imprimir valores secretos.
 
 ## Redis para mensagens
 
