@@ -5,7 +5,7 @@ import BoxButtonConteinerLeft from "./boxButtonConteinerLeft";
 import { useUserStore } from "../../../useUseSotore";
 import { fetchComAuth } from "../../../utils/api";
 
-export default function MenuConteinerLeft({ ativarConteiner, setDadosUsuario }) {
+export default function MenuConteinerLeft({ ativarConteiner, setDadosUsuario, activeContainer }) {
     const { 
         socket, 
         dadosUsuario, 
@@ -308,6 +308,7 @@ export default function MenuConteinerLeft({ ativarConteiner, setDadosUsuario }) 
             <BoxTopMenuConteinerLeft 
                 ativarConteiner={ativarConteiner} 
                 setDadosUsuario={setDadosUsuario} 
+                activeContainer={activeContainer}
             />
             {/* <BoxButtonConteinerLeft />     */}
         </div>

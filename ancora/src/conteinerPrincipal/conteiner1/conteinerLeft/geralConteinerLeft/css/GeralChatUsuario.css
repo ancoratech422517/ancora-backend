@@ -36,10 +36,10 @@
 }
 .GeralChatUsuarioPrivado{
     width: 100%;
-    height: 100%;
+    height: 99%;
     box-sizing: border-box;
     position: absolute;
-    top: 0;
+    top: 1%;
     left: 0;
     background-color: var(--surface);
     display: flex;
@@ -51,6 +51,7 @@
     padding: max(16px, env(safe-area-inset-top, 0px)) 16px max(16px, env(safe-area-inset-bottom, 0px));
     overflow-y: auto;
     z-index: 9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999;
+
 }
 .GeralChatUsuarioPrivadoConteinerPai{
     width: 90%;

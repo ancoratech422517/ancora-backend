@@ -1,5 +1,14 @@
 # Backend
 
+## Anexos do Assistente
+
+O Assistente aceita até 10 fotografias JPG, PNG ou WebP por mensagem (10 MB
+cada) e um ficheiro adicional até 10 MB. As fotografias são analisadas pelo
+modelo Groq indicado em `GROQ_VISION_MODEL` (por omissão,
+`qwen/qwen3.8-27b`); configure um modelo de visão ativo no ambiente do backend
+se esse modelo deixar de estar disponível. Conteúdo de texto e PDFs com texto
+é extraído para análise; outros formatos são enviados como anexos com ligação.
+
 ## Importação de produtos por PDF
 
 Configure `UNSPLASH_ACCESS_KEY` no ambiente do backend para pesquisar imagens dos

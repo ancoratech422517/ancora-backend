@@ -9,9 +9,29 @@ import { Imagem_em_tempo_real } from "./js/imagem_tempo_real";
 import { getInitialTheme, saveTheme } from "../../utils/theme";
 import { ClicarButtom } from "../components/conteinerComponentsJs/buttonAction";
 import Orders from "../components/conteinerSvg/orders";
+import Grafico from "../components/conteinerSvg/grafico";
+import { ASSISTANT_CHAT_TYPE, createAssistantChat } from "../assistente/assistantConfig";
+import { EsconderMenuMobileRight } from "../conteiner1/conteinerRight/js/menuMobile";
 export default function Conteiner5WindowConteinerLeft ({ ativarConteiner }) {
-        const {setMostrarContRightWindow5 , dadosUsuario , urlBancoDeDados, logout, setAtivar} = useUserStore()
+        const {
+            setMostrarContRightWindow5,
+            dadosUsuario,
+            urlBancoDeDados,
+            logout,
+            setAtivar,
+            ChatAtivo,
+            openAssistantChat,
+            setMostrarChat,
+        } = useUserStore()
         const navegar = ativarConteiner || setAtivar
+        const abrirAssistente = () => {
+            if (ChatAtivo?.tipo_chat !== ASSISTANT_CHAT_TYPE) {
+                openAssistantChat(createAssistantChat(dadosUsuario?.id))
+            }
+            EsconderMenuMobileRight(setMostrarChat)
+            setMostrarChat(true)
+            navegar("conteiner1")
+        }
         const [estadoFoto , setEstadoFoto] = useState("texto")
         const [valorFoto , setValorFoto] = useState("CA")
         const [darkMode, setDarkMode] = useState(() => getInitialTheme() === "dark")
@@ -123,6 +143,41 @@ export default function Conteiner5WindowConteinerLeft ({ ativarConteiner }) {
                                 <path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z" />
                             )}
                         </svg>
+                    </button>
+                </div>
+
+                <div className="Conteiner5WindowConteinerLeftQuickActions" aria-label="Atalhos da plataforma">
+                    <button
+                        type="button"
+                        className="btn3 Conteiner5WindowConteinerLeftCRM"
+                        onClick={() => navegar("conteiner4")}
+                    >
+                        <span className="Conteiner5WindowConteinerLeftCRMIcon">
+                            <Grafico />
+                        </span>
+                        <span className="Conteiner5WindowConteinerLeftCRMTexto">
+                            <strong>Dashboard</strong>
+                            <small>Resumo e métricas da plataforma</small>
+                        </span>
+                        <span className="Conteiner5WindowConteinerLeftCRMSeta" aria-hidden="true">›</span>
+                    </button>
+                    <button
+                        type="button"
+                        className="btn3 Conteiner5WindowConteinerLeftCRM"
+                        onClick={abrirAssistente}
+                    >
+                        <span className="Conteiner5WindowConteinerLeftCRMIcon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                <path d="M7.5 18.5H6a3 3 0 0 1-3-3v-8a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-5l-4.5 3v-3Z" />
+                                <path d="m12 7 .8 2.2L15 10l-2.2.8L12 13l-.8-2.2L9 10l2.2-.8L12 7Z" />
+                                <path d="m17 12 .5 1.5L19 14l-1.5.5L17 16l-.5-1.5L15 14l1.5-.5L17 12Z" />
+                            </svg>
+                        </span>
+                        <span className="Conteiner5WindowConteinerLeftCRMTexto">
+                            <strong>Assistente Âncora</strong>
+                            <small>Peça ajuda e automatize tarefas</small>
+                        </span>
+                        <span className="Conteiner5WindowConteinerLeftCRMSeta" aria-hidden="true">›</span>
                     </button>
                 </div>
 

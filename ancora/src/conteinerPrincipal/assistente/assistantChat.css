@@ -442,35 +442,6 @@
     font-size: 12px;
     line-height: 1.45;
 }
-.assistantComposer{
-    min-height: 66px;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 10px;
-    border-top: 1px solid var(--border);
-    background: var(--chat-theme-composer-bg, var(--chat-theme-bar, var(--surface)));
-}
-.assistantComposer input{
-    min-width: 0;
-    min-height: 42px;
-    flex: 1 1 auto;
-    padding: 9px 13px;
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    outline: none;
-    background: var(--chat-theme-input-bg, var(--surface-2));
-    color: var(--chat-theme-input-text, var(--text-primary));
-    font: inherit;
-    font-size: 13px;
-}
-.assistantComposer input:focus{
-    border-color: var(--assistant-accent);
-    box-shadow: 0 0 0 3px var(--primary-overlay-soft);
-}
-.assistantComposer input::placeholder{
-    color: var(--chat-theme-muted, var(--text-muted));
-}
 .assistantMicButton,
 .assistantSendButton{
     width: 42px;
@@ -515,6 +486,130 @@
     stroke-linecap: round;
     stroke-linejoin: round;
 }
+.assistantMainComposer .composer-box{
+    margin-bottom: 0;
+}
+.assistantAttachmentUploadStatus{
+    margin: 0 8px 6px;
+    color: var(--text-secondary);
+    font-size: 12px;
+    text-align: left;
+}
+.assistantAttachmentMenu{
+    position: absolute;
+    bottom: 62px;
+    left: 12px;
+    z-index: 10002;
+    display: grid;
+    min-width: 220px;
+    padding: 6px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+    box-shadow: var(--shadow-md);
+}
+.assistantAttachmentMenu button{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 42px;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-primary);
+    font: inherit;
+    font-size: 13px;
+    text-align: left;
+    cursor: pointer;
+}
+.assistantAttachmentMenu button:hover{
+    background: var(--surface-hover);
+}
+.assistantAttachmentMenu small{
+    color: var(--text-muted);
+    font-size: 11px;
+    white-space: nowrap;
+}
+.assistantAttachmentSelection{
+    display: flex;
+    gap: 7px;
+    max-width: 100%;
+    margin: 0 8px 8px;
+    overflow-x: auto;
+}
+.assistantAttachmentChip{
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 7px;
+    max-width: min(230px, 70vw);
+    padding: 5px 7px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: var(--surface);
+    color: var(--text-primary);
+    font-size: 12px;
+}
+.assistantAttachmentChip > img{
+    width: 30px;
+    height: 30px;
+    flex: 0 0 auto;
+    border-radius: 5px;
+    object-fit: cover;
+}
+.assistantAttachmentChip > span{
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.assistantAttachmentChip > button{
+    width: 24px;
+    height: 24px;
+    flex: 0 0 auto;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 18px;
+    cursor: pointer;
+}
+.assistantAttachmentChip > button:hover{
+    background: var(--surface-hover);
+}
+.assistantAttachmentFileChip > p{
+    display: grid;
+    flex: 0 0 auto;
+    width: 30px;
+    height: 30px;
+    place-items: center;
+}
+.assistantAttachmentFileChip svg{
+    width: 18px;
+    height: 18px;
+}
+.assistantUploadedMessage{
+    display: grid;
+    gap: 7px;
+}
+.assistantUploadedMessageText{
+    margin: 0;
+    white-space: pre-wrap;
+}
+.assistantUploadedMessageAttachments{
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+    gap: 6px;
+    max-width: min(440px, 70vw);
+}
+.assistantUploadedMessageAttachments > div{
+    min-width: 0;
+}
+.assistantUploadedMessageAttachments img{
+    max-width: 100%;
+}
 @keyframes assistantMicPulse{
     100%{box-shadow:0 0 0 12px transparent}
 }
@@ -547,11 +642,10 @@
     flex:0 0 auto;
     box-sizing:border-box;
     margin:0;
-    padding:8px 10px max(10px, env(safe-area-inset-bottom, 0px));
+    padding:4px 10px max(5px, env(safe-area-inset-bottom, 0px));
     border:0;
-    border-top:1px solid var(--border);
     border-radius:0;
-    background:var(--chat-theme-composer-bg, var(--chat-theme-bar, var(--surface)));
+    background:transparent;
     box-shadow:none;
     z-index:2;
 }
@@ -788,13 +882,22 @@
     background:transparent;
 }
 .assistantControls{
-    min-height:34px;
+    position:absolute;
+    top:-40px;
+    right:12px;
+    z-index:20;
+    min-height:32px;
     display:flex;
     align-items:center;
+    justify-content:flex-end;
     gap:8px;
-    padding:0 2px 7px;
+    padding:0;
     color:var(--chat-theme-muted, var(--text-secondary));
     font-size:11px;
+    pointer-events:none;
+}
+.assistantControls > *{
+    pointer-events:auto;
 }
 .assistantStatus{
     display:flex;
@@ -812,35 +915,6 @@
 .assistantControls .assistantVoiceButton svg{
     width:15px;
     height:15px;
-}
-.assistantComposer{
-    min-height:44px;
-    padding:0;
-    border:0;
-    background:transparent;
-}
-.assistantComposer textarea{
-    min-width:0;
-    min-height:38px;
-    max-height:96px;
-    flex:1 1 auto;
-    padding:9px 13px;
-    border:1px solid var(--border);
-    border-radius:20px;
-    outline:none;
-    background:var(--chat-theme-input-bg, var(--surface-2));
-    color:var(--chat-theme-input-text, var(--text-primary));
-    font:inherit;
-    font-size:13px;
-    line-height:20px;
-    resize:vertical;
-}
-.assistantComposer textarea:focus{
-    border-color:var(--assistant-accent);
-    box-shadow:0 0 0 3px var(--primary-overlay-soft);
-}
-.assistantComposer textarea::placeholder{
-    color:var(--chat-theme-muted, var(--text-muted));
 }
 .assistantComposer textarea:disabled{
     opacity:.7;
@@ -868,7 +942,6 @@
 }
 .assistantMainComposer[data-audio-mode="true"] .assistantControls{
     justify-content:flex-end;
-    padding-bottom:8px;
 }
 .assistantMainComposer[data-audio-mode="true"] .assistantModeSwitch{
     margin-left:auto;
@@ -876,6 +949,9 @@
 .assistantMainComposer[data-audio-mode="true"] .assistantComposer{
     min-height:42px;
     justify-content:center;
+}
+.assistantMainComposer[data-audio-mode="true"] .assistantComposer .ConteinerRightMenuBottomCaxa1{
+    display:none;
 }
 .assistantWorkspace button:focus-visible,
 .assistantWorkspace input:focus-visible{
@@ -903,9 +979,7 @@
     .assistantWho strong{font-size:12px}
     .assistantModeSwitch{gap:1px;padding:2px}
     .assistantModeSwitch button{min-height:30px;padding:5px 7px;font-size:11px}
-    .assistantComposer{min-height:58px;gap:5px;padding:7px}
     .assistantMicButton,.assistantSendButton{width:38px;height:38px}
-    .assistantComposer input{min-height:39px;padding:8px 11px;font-size:12px}
 }
 @media(prefers-reduced-motion: reduce){
     .assistantWorkspace *,

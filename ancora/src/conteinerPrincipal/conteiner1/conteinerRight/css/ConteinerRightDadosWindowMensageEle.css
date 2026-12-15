@@ -30,74 +30,109 @@
     border-radius: 50%;
 }
 
-/* --- ALTERAÇÕES NO BALÃO COMEÇAM AQUI --- */
 .textoUserEle {
-    /* 1. ADICIONADO: Necessário para segurar a pontinha e a data (span) no lugar certo */
-    position: relative; 
-    
-    max-width: 450px;
+    position: relative;
     height: fit-content;
     background-color: var(--chat-message-other-bg);
-    
-    /* 2. ALTERADO: Deixamos o canto superior esquerdo reto (0px) para encaixar a ponta */
-    border-radius: 0px 7px 7px 10px; 
-    
+    border-bottom: 1px solid var(--border);
+    color: var(--chat-message-other-text);
+}
+/* Preserva o layout e a ponta existentes apenas nas mensagens dos utilizadores. */
+.ConteinerRightDadosWindowMensageEle:not(.assistantResponse) .textoUserEle {
+    max-width: 450px;
+    border-radius: 0 7px 7px 10px;
     display: flex;
     flex-direction: column;
     text-align: left;
     justify-content: center;
     font-size: 14px;
-    /* border: 1px solid #a3a3a3; */
     width: max-content;
-    border-bottom: 1px solid var(--border);
     padding: 2px;
-    color: var(--chat-message-other-text);
 }
-.textoUserEle b{
+.textoUserEle b {
     font-size: 12px;
     border-bottom: 2px solid var(--border);
     border-radius: 3px;
     color: var(--primary-dark);
-
 }
 
-/* 3. ADICIONADO: A ponta cinza (que simula a borda) */
-.textoUserEle::before {
+.ConteinerRightDadosWindowMensageEle:not(.assistantResponse) .textoUserEle::before {
     content: "";
     position: absolute;
-    top: -1px; /* Alinha com o topo exato do balão */
-    left: -11px; /* Joga para fora do balão à esquerda */
+    top: -1px;
+    left: -11px;
     width: 0;
     height: 0;
     border-top: 0px solid transparent;
     border-bottom: 12px solid transparent;
-    /* border-right: 11px solid #a3a3a3; Cor da sua borda */
-        box-shadow: 0px 0px 3px 2px #11111100;
+    box-shadow: 0 0 3px 2px #11111100;
 }
 
-/* 4. ADICIONADO: A ponta branca (fundo do balão) que vai por cima da cinza */
-.textoUserEle::after {
+.ConteinerRightDadosWindowMensageEle:not(.assistantResponse) .textoUserEle::after {
     content: "";
     position: absolute;
-    top: 0px; 
-    left: -9px; /* Um pouco menos para fora para revelar a borda cinza de trás */
+    top: 0;
+    left: -9px;
     width: 0;
     height: 0;
     border-top: 0px solid transparent;
     border-bottom: 10px solid transparent;
-    border-right: 10px solid var(--chat-message-other-bg); /* Cor do fundo do balão */
+    border-right: 10px solid var(--chat-message-other-bg);
 }
-.textoUserMessage{
+.textoUserMessage {
     min-width: 0;
     padding: 8px 10px;
 }
-.assistantResponse .textoUserEle{
-    width: fit-content;
-    max-width: min(550px, calc(100% - 34px));
-    box-sizing: border-box;
-    font-size: 14px;
+.assistantResponse {
+    align-items: flex-start;
+    min-width: 0;
+    max-width: 100%;
 }
-.assistantResponse .assistantMessageContent{
+.assistantResponse .iconeUserEle {
+    flex: 0 0 30px;
+}
+.assistantResponse .textoUserEle {
+    display: block;
+    flex: 0 1 auto;
+    width: fit-content;
+    max-width: min(550px, calc(100% - 45px));
+    min-width: 0;
+    box-sizing: border-box;
+    border-radius: 0 12px 12px 12px;
+    padding: 10px 14px;
+    font-size: 14px;
+    line-height: 1.7;
+    text-align: left;
+    overflow-wrap: break-word;
+    word-break: break-word;
+}
+.assistantResponse .textoUserEle::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: -3px;
+    width: 6px;
+    height: 12px;
+    background: var(--chat-message-other-bg);
+    clip-path: polygon(0 0, 100% 0, 100% 100%);
+    pointer-events: none;
+}
+.assistantResponse .textoUserMessage {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    padding: 0;
+    text-align: left;
+    overflow-wrap: break-word;
+    word-break: break-word;
+}
+.assistantResponse .textoUserEle * {
+    text-align: left;
+}
+.assistantResponse .responder_menssagem_usuarioEle em {
+    display: block;
+}
+.assistantResponse .assistantMessageContent {
     display: block;
     width: 100%;
     min-width: 0;
@@ -105,16 +140,36 @@
     font-size: 15px;
     line-height: 1.7;
     text-wrap: pretty;
+    overflow-wrap: break-word;
+    word-break: break-word;
 }
-.assistantResponse .iconeUserEleIcone img{
+.assistantResponse .iconeUserEleIcone img {
     object-fit: contain;
     padding: 2px;
     background: var(--surface);
 }
 @media screen and (max-width: 700px) {
-    .assistantResponse .textoUserEle{
+    .assistantResponse .textoUserEle {
         max-width: min(300px, calc(100% - 34px));
     }
+}
+.assistantResponse .assistantMessageContent p,
+.assistantResponse .assistantMessageContent h1,
+.assistantResponse .assistantMessageContent h2,
+.assistantResponse .assistantMessageContent h3,
+.assistantResponse .assistantMessageContent h4,
+.assistantResponse .assistantMessageContent h5,
+.assistantResponse .assistantMessageContent h6,
+.assistantResponse .assistantMessageContent ul,
+.assistantResponse .assistantMessageContent ol,
+.assistantResponse .assistantMessageContent table,
+.assistantResponse .assistantMessageContent blockquote,
+.assistantResponse .assistantMessageContent code,
+.assistantResponse .assistantMessageContent pre {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: break-word;
+    word-break: break-word;
 }
 .assistantMessageContent {
     display: block;
@@ -123,21 +178,17 @@
     font-size: 14px;
     line-height: 1.65;
     text-align: left;
-    overflow-wrap: normal;
-    word-break: normal;
 }
-.assistantResponse .assistantMessageContent p{
+.assistantResponse .assistantMessageContent p {
     margin: 0 0 1em;
     line-height: 1.7;
     white-space: normal;
-    overflow-wrap: normal;
-    word-break: normal;
     text-wrap: pretty;
 }
-.assistantResponse .assistantMessageContent > :first-child{
+.assistantResponse .assistantMessageContent > :first-child {
     margin-top: 0;
 }
-.assistantResponse .assistantMessageContent > :last-child{
+.assistantResponse .assistantMessageContent > :last-child {
     margin-bottom: 0;
 }
 .assistantResponse .assistantMessageContent h1,
@@ -181,11 +232,17 @@
     border-radius: 0 6px 6px 0;
     background: var(--surface-2);
 }
-.assistantResponse .assistantMessageContent table{
+.assistantResponse .assistantMessageContent table {
     display: block;
+    width: max-content;
     max-width: 100%;
     overflow-x: auto;
+    overscroll-behavior-x: contain;
     border-collapse: collapse;
+}
+.assistantResponse .assistantMessageContent pre {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
 }
 .assistantResponse .assistantMessageContent th,
 .assistantResponse .assistantMessageContent td{
@@ -317,13 +374,22 @@
     flex-direction: column;
     gap: 3px;
 }
-.conteiner_block_mensage_chat span{
+.conteiner_block_mensage_chat > span{
     display: flex;
     text-align: left;
     align-items: center;
     font-size: 11px;
     padding-left: 40px;
     color: var(--text-secondary);
+}
+.assistantMessageRow {
+    min-width: 0;
+    max-width: 100%;
+}
+.assistantMessageRow > span {
+    display: block;
+    margin-left: 33px;
+    padding-left: 0;
 }
 .responder_menssagem_usuarioEle{
     background-color: var(--chat-reply-bg);

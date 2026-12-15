@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { fetchComAuth } from "../../utils/api";
+import { uploadChatFileInChunks } from "../../utils/chatFileUpload";
 import { useUserStore } from "../../useUseSotore";
 import { ASSISTANT_VOICE_STYLES } from "./assistantVoiceStyles";
 import { ASSISTANT_CHAT_ID, ASSISTANT_CHAT_TYPE } from "./assistantConfig";
+import Arquivo from "../components/conteinerSvg/arquivo";
 import {
   ANIMATED_CHAT_SCENES,
 } from "../conteiner1/conteinerRight/animatedChatScenes";
@@ -11,6 +13,7 @@ import {
   DEFAULT_CHAT_THEME,
 } from "../conteiner1/conteinerRight/chatThemes";
 import { saveTheme } from "../../utils/theme";
+import "../conteiner1/conteinerRight/css/ConteinerRightMenuBottom.css";
 import "./assistantChat.css";
 
 const QUICK_PROMPTS = [
@@ -27,6 +30,9 @@ const ASSISTANT_VOICES = [
 ];
 
 const DEFAULT_ASSISTANT_VOICE = ASSISTANT_VOICES[0].id;
+const MAX_ASSISTANT_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+const MAX_ASSISTANT_PHOTOS = 10;
+const ASSISTANT_PHOTO_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
 function createMessageId() {
   return `assistant-${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -34,6 +40,14 @@ function createMessageId() {
 
 function releaseAssistantImage(url) {
   if (typeof url === "string" && url.startsWith("blob:")) URL.revokeObjectURL(url);
+}
+
+function releasePendingActionImages(action) {
+  const previewUrls = new Set([
+    action?.custom_image_url,
+    ...(action?.uploaded_images || []).map((image) => image.preview_url),
+  ]);
+  previewUrls.forEach(releaseAssistantImage);
 }
 
 function prepareSpeechText(text) {
@@ -86,7 +100,7 @@ function getSavedVoiceStyle() {
   }
 }
 
-function createChatMessage(role, content, chat, user) {
+function createChatMessage(role, content, chat, user, extra = {}) {
   const isAssistant = role === "assistant";
   return {
     id: createMessageId(),
@@ -102,6 +116,7 @@ function createChatMessage(role, content, chat, user) {
     }),
     timestamp: Date.now(),
     lida: true,
+    ...extra,
   };
 }
 
@@ -187,6 +202,10 @@ export default function AssistantChat() {
   const pendingActionRef = useRef(pendingAction);
   const [isExecutingAction, setIsExecutingAction] = useState(false);
   const [commandActive, setCommandActive] = useState(false);
+  const [selectedPhotos, setSelectedPhotos] = useState([]);
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [attachmentMenuOpen, setAttachmentMenuOpen] = useState(false);
+  const [attachmentUploadStatus, setAttachmentUploadStatus] = useState("");
   const recognitionRef = useRef(null);
   const mediaRecorderRef = useRef(null);
   const mediaRecordingStartRef = useRef(false);
@@ -194,10 +213,15 @@ export default function AssistantChat() {
   const recordedAudioChunksRef = useRef([]);
   const discardRecordedAudioRef = useRef(false);
   const voiceSessionActiveRef = useRef(false);
+  const uploadedImageFilesRef = useRef(new Map());
   const chatControllerRef = useRef(null);
   const cancelledChatRequestRef = useRef(false);
   const restartListeningTimeoutRef = useRef(null);
   const imageFileInputRef = useRef(null);
+  const draftTextareaRef = useRef(null);
+  const photoFileInputRef = useRef(null);
+  const attachmentFileInputRef = useRef(null);
+  const attachmentObjectUrlsRef = useRef(new Set());
   const audioRef = useRef(null);
   const audioUrlRef = useRef(null);
   const speechControllerRef = useRef(null);
@@ -222,6 +246,22 @@ export default function AssistantChat() {
   useEffect(() => {
     pendingActionRef.current = pendingAction;
   }, [pendingAction]);
+
+  useEffect(() => () => {
+    attachmentObjectUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+    attachmentObjectUrlsRef.current.clear();
+  }, []);
+
+  useLayoutEffect(() => {
+    const textarea = draftTextareaRef.current;
+    if (!textarea) return;
+
+    textarea.style.height = "auto";
+    const maxHeight = Number.parseFloat(window.getComputedStyle(textarea).maxHeight);
+    const naturalHeight = textarea.scrollHeight;
+    textarea.style.height = `${maxHeight ? Math.min(naturalHeight, maxHeight) : naturalHeight}px`;
+    textarea.style.overflowY = maxHeight && naturalHeight > maxHeight ? "auto" : "hidden";
+  }, [draft]);
 
   useEffect(() => {
     try {
@@ -325,7 +365,8 @@ export default function AssistantChat() {
     mediaStreamRef.current?.getTracks?.().forEach((track) => track.stop());
     mediaStreamRef.current = null;
     chatControllerRef.current?.abort();
-    releaseAssistantImage(pendingActionRef.current?.custom_image_url);
+    releasePendingActionImages(pendingActionRef.current);
+    uploadedImageFilesRef.current.clear();
     stopSpeech(false);
     setAssistantCommandStatus("idle");
   }, [setAssistantCommandStatus, stopSpeech]);
@@ -562,47 +603,220 @@ export default function AssistantChat() {
     throw new Error("O tema escolhido já não está disponível.");
   }, [returnFromAssistantChat, setAtivar, setChatAnimatedSceneId, setChatThemeId]);
 
-  const sendMessage = useCallback(async (value) => {
+  const addPhotoFiles = useCallback((files) => {
+    const accepted = [];
+    let validationMessage = "";
+    for (const file of Array.from(files || [])) {
+      if (!ASSISTANT_PHOTO_TYPES.has(file.type.toLowerCase())) {
+        validationMessage = "Escolhe fotografias em JPG, PNG ou WebP.";
+        continue;
+      }
+      if (file.size > MAX_ASSISTANT_ATTACHMENT_BYTES) {
+        validationMessage = `Cada fotografia pode ter no máximo 10 MB: ${file.name}.`;
+        continue;
+      }
+      if (selectedPhotos.length + accepted.length >= MAX_ASSISTANT_PHOTOS) {
+        validationMessage = "Podes anexar até 10 fotografias por mensagem.";
+        break;
+      }
+      const previewUrl = URL.createObjectURL(file);
+      attachmentObjectUrlsRef.current.add(previewUrl);
+      accepted.push({
+        id: createMessageId(),
+        file,
+        name: file.name,
+        mimeType: file.type,
+        size: file.size,
+        previewUrl,
+      });
+    }
+
+    if (accepted.length) {
+      setSelectedPhotos((current) => [...current, ...accepted]);
+      setAttachmentMenuOpen(false);
+    }
+    if (validationMessage) setError(validationMessage);
+  }, [selectedPhotos.length]);
+
+  const handlePhotoSelection = useCallback((event) => {
+    addPhotoFiles(event.target.files);
+    event.target.value = "";
+  }, [addPhotoFiles]);
+
+  const handleAttachmentSelection = useCallback((event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (file.type.toLowerCase().startsWith("image/")) {
+      addPhotoFiles([file]);
+      return;
+    }
+    if (file.size > MAX_ASSISTANT_ATTACHMENT_BYTES) {
+      setError("O ficheiro pode ter no máximo 10 MB.");
+      return;
+    }
+    if (selectedFile) {
+      setError("Podes anexar apenas um ficheiro por mensagem.");
+      return;
+    }
+    setSelectedFile({
+      id: createMessageId(),
+      file,
+      name: file.name,
+      mimeType: file.type || "application/octet-stream",
+      size: file.size,
+      previewUrl: null,
+    });
+    setAttachmentMenuOpen(false);
+  }, [addPhotoFiles, selectedFile]);
+
+  const removeSelectedPhoto = (photo) => {
+    if (photo.previewUrl) {
+      URL.revokeObjectURL(photo.previewUrl);
+      attachmentObjectUrlsRef.current.delete(photo.previewUrl);
+    }
+    setSelectedPhotos((current) => current.filter((item) => item.id !== photo.id));
+  };
+
+  const removeSelectedFile = () => setSelectedFile(null);
+
+  const sendMessage = useCallback(async (value, selectedFiles = []) => {
     const content = value.trim();
     const currentChat = useUserStore.getState().ChatAtivo;
     if (
-      !content
+      (!content && !selectedFiles.length)
       || isSending
       || currentChat?.tipo_chat !== ASSISTANT_CHAT_TYPE
       || !user?.id
     ) return;
 
-    const currentMessages = useUserStore.getState().menssagens.filter(
-      (message) => String(message.nossa_sala) === String(currentChat.nossa_sala),
-    );
-    const userMessage = createChatMessage("user", content, currentChat, user);
-    const conversation = [
-      ...currentMessages,
-      userMessage,
-    ].slice(-20)
-      .filter((message) => typeof message.menssagem === "string" && message.menssagem.trim())
-      .map((message) => ({
-        role: String(message.id_remitente) === ASSISTANT_CHAT_ID ? "assistant" : "user",
-        content: message.menssagem,
-      }));
-
-    setMenssagem(userMessage);
-    setDraft("");
     setError("");
-    releaseAssistantImage(pendingActionRef.current?.custom_image_url);
+    releasePendingActionImages(pendingActionRef.current);
     setPendingAction(null);
     setIsSending(true);
     setCommandActive(true);
     cancelledChatRequestRef.current = false;
-    const controller = new AbortController();
-    chatControllerRef.current = controller;
-    const timeoutId = window.setTimeout(() => controller.abort(), 70000);
+    setAttachmentUploadStatus("");
     let requiresConfirmation = false;
+    let attachedImageCandidates = [];
+    let timeoutId;
+    let controller;
 
     try {
       const base = String(backendUrl || "").replace(/\/+$/, "");
       if (!base) throw new Error("O endereço do backend não está configurado.");
 
+      const uploadedAttachments = [];
+      for (let index = 0; index < selectedFiles.length; index += 1) {
+        const file = selectedFiles[index];
+        setAttachmentUploadStatus(`A enviar ${file.name} (${index + 1}/${selectedFiles.length})…`);
+        const uploaded = await uploadChatFileInChunks(file, {
+          backendUrl: base,
+          onProgress: (loaded) => {
+            const percentage = Math.min(100, Math.round((loaded / file.size) * 100));
+            setAttachmentUploadStatus(`A enviar ${file.name} (${percentage}%)`);
+          },
+        });
+        if (uploaded.file_url && uploaded.mime_type?.toLowerCase().startsWith("image/")) {
+          uploadedImageFilesRef.current.set(uploaded.file_url, file);
+          while (uploadedImageFilesRef.current.size > MAX_ASSISTANT_PHOTOS) {
+            const oldestImageUrl = uploadedImageFilesRef.current.keys().next().value;
+            uploadedImageFilesRef.current.delete(oldestImageUrl);
+          }
+        }
+        uploadedAttachments.push({
+          isFile: true,
+          fileUrl: uploaded.file_url,
+          publicId: uploaded.public_id,
+          fileName: uploaded.filename,
+          mimeType: uploaded.mime_type,
+          fileSize: uploaded.size,
+          resourceType: uploaded.resource_type,
+          format: uploaded.format,
+        });
+      }
+
+      const messageContent = content || "Analisa os anexos que enviei.";
+      const userMessage = createChatMessage("user", messageContent, currentChat, user, {
+        assistantAttachments: uploadedAttachments,
+      });
+      const currentMessages = useUserStore.getState().menssagens.filter(
+        (message) => String(message.nossa_sala) === String(currentChat.nossa_sala),
+      );
+      const seenImageUrls = new Set();
+      const addAttachedImageCandidate = (attachment, file) => {
+        if (
+          !file
+          || !attachment.fileUrl
+          || !attachment.mimeType?.toLowerCase().startsWith("image/")
+          || seenImageUrls.has(attachment.fileUrl)
+          || attachedImageCandidates.length >= MAX_ASSISTANT_PHOTOS
+        ) return;
+        seenImageUrls.add(attachment.fileUrl);
+        attachedImageCandidates.push({
+          file,
+          fileName: attachment.fileName || file.name,
+        });
+      };
+      uploadedAttachments.forEach((attachment, index) => {
+        addAttachedImageCandidate(attachment, selectedFiles[index]);
+      });
+      for (const message of [...currentMessages].reverse()) {
+        for (const attachment of [...(message.assistantAttachments || [])].reverse()) {
+          addAttachedImageCandidate(
+            attachment,
+            uploadedImageFilesRef.current.get(attachment.fileUrl),
+          );
+        }
+      }
+      const latestAttachmentContextMessage = [...currentMessages].reverse().find(
+        (message) => typeof message.assistantAttachmentContext === "string"
+          && message.assistantAttachmentContext.trim(),
+      );
+      const conversation = [
+        ...currentMessages,
+        userMessage,
+      ].slice(-20)
+        .filter((message) => (
+          (typeof message.menssagem === "string" && message.menssagem.trim())
+          || message.assistantAttachments?.length
+        ))
+        .map((message) => {
+          const attachmentContext = message.id === latestAttachmentContextMessage?.id
+            && typeof message.assistantAttachmentContext === "string"
+            ? message.assistantAttachmentContext
+            : "";
+          const attachments = message.id === userMessage.id
+            ? (message.assistantAttachments || []).map((attachment) => ({
+              url: attachment.fileUrl,
+              file_name: attachment.fileName,
+              mime_type: attachment.mimeType,
+              file_size: attachment.fileSize,
+            }))
+            : [];
+          return {
+            role: String(message.id_remitente) === ASSISTANT_CHAT_ID ? "assistant" : "user",
+            content: message.menssagem,
+            ...(attachmentContext ? { attachment_context: attachmentContext } : {}),
+            ...(attachments.length ? { attachments } : {}),
+          };
+        });
+
+      setMenssagem(userMessage);
+      setDraft("");
+      setSelectedPhotos([]);
+      setSelectedFile(null);
+      for (const photo of selectedPhotos) {
+        if (photo.previewUrl) {
+          URL.revokeObjectURL(photo.previewUrl);
+          attachmentObjectUrlsRef.current.delete(photo.previewUrl);
+        }
+      }
+      setAttachmentUploadStatus("");
+
+      controller = new AbortController();
+      chatControllerRef.current = controller;
+      timeoutId = window.setTimeout(() => controller.abort(), uploadedAttachments.length ? 140000 : 70000);
       const response = await fetchComAuth(`${base}/api/assistente-ia/chat`, {
         method: "POST",
         body: JSON.stringify({
@@ -629,6 +843,12 @@ export default function AssistantChat() {
         throw new Error("O assistente não devolveu uma resposta válida.");
       }
 
+      if (typeof data.attachment_context === "string" && data.attachment_context.trim()) {
+        setMenssagem({
+          ...userMessage,
+          assistantAttachmentContext: data.attachment_context.trim(),
+        });
+      }
       const assistantMessage = createChatMessage("assistant", data.reply.trim(), currentChat, user);
       setMenssagem(assistantMessage);
       const preparedAction = data.pending_action || (data.client_action
@@ -641,9 +861,25 @@ export default function AssistantChat() {
         : null);
       if (preparedAction) {
         requiresConfirmation = true;
+        const supportsAttachedImages = ["produto", "publicacao", "estado"]
+          .includes(preparedAction.action_type);
+        const uploadedImages = supportsAttachedImages
+          ? attachedImageCandidates.map((image) => ({
+            ...image,
+            preview_url: URL.createObjectURL(image.file),
+          }))
+          : [];
+        const selectedUploadedImage = uploadedImages.length ? uploadedImages[0] : null;
         setPendingAction({
           ...preparedAction,
-          selectedImageIndex: preparedAction.images?.length ? 0 : null,
+          uploaded_images: uploadedImages,
+          selectedUploadedImageIndex: selectedUploadedImage ? 0 : null,
+          custom_image_file: selectedUploadedImage?.file || null,
+          custom_image_url: null,
+          custom_image_name: selectedUploadedImage?.fileName || null,
+          selectedImageIndex: selectedUploadedImage
+            ? null
+            : preparedAction.images?.length ? 0 : null,
         });
       }
       if (mode === "audio") {
@@ -660,14 +896,15 @@ export default function AssistantChat() {
             : requestError.message || "Não foi possível contactar o assistente.",
       );
     } finally {
-      window.clearTimeout(timeoutId);
+      if (timeoutId) window.clearTimeout(timeoutId);
       if (chatControllerRef.current === controller) chatControllerRef.current = null;
+      setAttachmentUploadStatus("");
       setIsSending(false);
       if (!requiresConfirmation && !voiceSessionActiveRef.current && mode !== "audio") {
         setCommandActive(false);
       }
     }
-  }, [backendUrl, isSending, mode, setMenssagem, speak, user]);
+  }, [backendUrl, isSending, mode, selectedPhotos, setMenssagem, speak, user]);
 
   const transcribeRecordedAudio = useCallback(async (audioBlob, mimeType) => {
     if (!audioBlob?.size) {
@@ -841,7 +1078,7 @@ export default function AssistantChat() {
           }
         });
       }
-      releaseAssistantImage(pendingAction.custom_image_url);
+      releasePendingActionImages(pendingAction);
       setPendingAction(null);
       const assistantMessage = createChatMessage("assistant", data.reply, currentChat, user);
       setMenssagem(assistantMessage);
@@ -869,8 +1106,8 @@ export default function AssistantChat() {
     event.target.value = "";
     if (!file || !pendingAction) return;
     const allowedTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
-    if (!allowedTypes.has(file.type) || file.size <= 0 || file.size > 8 * 1024 * 1024) {
-      setError("Escolhe uma imagem JPG, PNG ou WebP até 8 MB.");
+    if (!allowedTypes.has(file.type) || file.size <= 0 || file.size > MAX_ASSISTANT_ATTACHMENT_BYTES) {
+      setError("Escolhe uma imagem JPG, PNG ou WebP até 10 MB.");
       return;
     }
     releaseAssistantImage(pendingAction.custom_image_url);
@@ -882,8 +1119,9 @@ export default function AssistantChat() {
         custom_image_file: file,
         custom_image_url: previewUrl,
         custom_image_name: file.name,
+        selectedUploadedImageIndex: null,
         selectedImageIndex: null,
-          rightsConfirmed: false,
+        rightsConfirmed: false,
       }
       : current);
   };
@@ -1091,7 +1329,11 @@ export default function AssistantChat() {
 
   const handleSubmit = (event) => {
     event.preventDefault();
-    void sendMessage(draft);
+    const files = [
+      ...selectedPhotos.map((photo) => photo.file),
+      ...(selectedFile ? [selectedFile.file] : []),
+    ];
+    void sendMessage(draft, files);
   };
 
   const statusText = error
@@ -1108,6 +1350,13 @@ export default function AssistantChat() {
   const selectedAssistantVoice = ASSISTANT_VOICES.find((voice) => voice.id === assistantVoiceId)
     || ASSISTANT_VOICES[0];
   const selectedImage = pendingAction?.images?.[pendingAction.selectedImageIndex];
+  const canUploadActionImage = Boolean(
+    pendingAction && (
+      pendingAction.can_upload_image
+      || pendingAction.requires_image
+      || ["produto", "publicacao", "estado", "anuncio"].includes(pendingAction.action_type)
+    ),
+  );
   const requiresImageRightsConfirmation = Boolean(
     pendingAction && (
       pendingAction.action_type === "produto"
@@ -1126,7 +1375,7 @@ export default function AssistantChat() {
               type="button"
               className="assistantActionCancel"
               onClick={() => {
-                releaseAssistantImage(pendingAction.custom_image_url);
+                releasePendingActionImages(pendingAction);
                 setPendingAction(null);
                 if (!voiceSessionActiveRef.current) setCommandActive(false);
               }}
@@ -1137,6 +1386,66 @@ export default function AssistantChat() {
             </button>
           </div>
           <p className="assistantActionSummary">{pendingAction.summary}</p>
+          {pendingAction.uploaded_images?.length > 0 && (
+            <div className="assistantActionImages" aria-label="Escolher uma imagem já enviada no chat">
+              {pendingAction.uploaded_images.map((image, index) => (
+                <div
+                  className={`assistantActionImageOption${pendingAction.selectedUploadedImageIndex === index ? " selected" : ""}`}
+                  key={`${image.fileName}-${index}`}
+                >
+                  <button
+                    type="button"
+                    aria-pressed={pendingAction.selectedUploadedImageIndex === index}
+                    onClick={() => {
+                      releaseAssistantImage(pendingAction.custom_image_url);
+                      setPendingAction((current) => current
+                        ? {
+                          ...current,
+                          selectedUploadedImageIndex: index,
+                          selectedImageIndex: null,
+                          custom_image_file: image.file,
+                          custom_image_url: null,
+                          custom_image_name: image.fileName,
+                          rightsConfirmed: false,
+                        }
+                        : current);
+                    }}
+                  >
+                    <img src={image.preview_url} alt={image.fileName} />
+                    <span>{image.fileName}</span>
+                    <small>
+                      {pendingAction.selectedUploadedImageIndex === index
+                        ? "Selecionada para esta ação"
+                        : "Imagem enviada no chat"}
+                    </small>
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+          {canUploadActionImage && (
+            <>
+              <input
+                ref={imageFileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={handleAssistantImageUpload}
+                hidden
+              />
+              <div className="assistantLocalImagePicker">
+                <button
+                  type="button"
+                  onClick={() => imageFileInputRef.current?.click()}
+                  disabled={isExecutingAction || isSending}
+                >
+                  {pendingAction.custom_image_file
+                    ? "Escolher outra imagem"
+                    : "Adicionar imagem do dispositivo"}
+                </button>
+                <small>JPG, PNG ou WebP · até 10 MB</small>
+              </div>
+            </>
+          )}
           {pendingAction.preview_image && (
             <img
               className="assistantActionPreviewImage"
@@ -1165,6 +1474,7 @@ export default function AssistantChat() {
                       setPendingAction((current) => current
                         ? {
                           ...current,
+                          selectedUploadedImageIndex: null,
                           selectedImageIndex: index,
                           custom_image_file: null,
                           custom_image_url: null,
@@ -1188,15 +1498,6 @@ export default function AssistantChat() {
                 </div>
               ))}
             </div>
-          )}
-          {pendingAction.can_upload_image && (
-            <input
-              ref={imageFileInputRef}
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              onChange={handleAssistantImageUpload}
-              hidden
-            />
           )}
           {requiresImageRightsConfirmation && (
             <label className="assistantImageRightsConfirmation">
@@ -1234,7 +1535,7 @@ export default function AssistantChat() {
               type="button"
               className="assistantActionCancelText"
               onClick={() => {
-                releaseAssistantImage(pendingAction.custom_image_url);
+                releasePendingActionImages(pendingAction);
                 setPendingAction(null);
                 if (!voiceSessionActiveRef.current) setCommandActive(false);
               }}
@@ -1242,18 +1543,6 @@ export default function AssistantChat() {
             >
               Cancelar
             </button>
-            {pendingAction.can_upload_image && (
-              <button
-                type="button"
-                className="assistantActionUploadLocal"
-                onClick={() => imageFileInputRef.current?.click()}
-                disabled={isExecutingAction || isSending}
-                aria-label={pendingAction.custom_image_url ? "Trocar pela imagem do dispositivo" : "Carregar imagem do dispositivo"}
-                title="Escolher uma imagem do dispositivo (JPG, PNG ou WebP, até 8 MB)"
-              >
-                {pendingAction.custom_image_url ? "Trocar imagem" : "Imagem local"}
-              </button>
-            )}
           </div>
         </section>
       )}
@@ -1285,10 +1574,12 @@ export default function AssistantChat() {
         </div>
       )}
       <div className="assistantControls">
-        <div className="assistantStatus" role="status">
-          <span className={`assistantStatusDot${error ? " error" : isSpeaking || isListening ? " active" : ""}`} />
-          {statusText}
-        </div>
+        {statusText !== "Online" && (
+          <div className="assistantStatus" role="status">
+            <span className={`assistantStatusDot${error ? " error" : isSpeaking || isListening ? " active" : ""}`} />
+            {statusText}
+          </div>
+        )}
         <div className="assistantVoicePicker" ref={voicePickerRef}>
           <button
             type="button"
@@ -1337,47 +1628,122 @@ export default function AssistantChat() {
         </div>
       </div>
       {error && <p className="assistantError" role="alert">{error}</p>}
-      <form className="assistantComposer" onSubmit={handleSubmit}>
-        <button
-          type="button"
-          className={`assistantMicButton${isListening ? " listening" : ""}`}
-          onClick={toggleListening}
-          aria-label={isListening ? "Parar e enviar mensagem de áudio" : "Falar ao microfone"}
-          title={isListening ? "Parar e enviar mensagem de áudio" : "Iniciar gravação de voz"}
-          aria-pressed={isListening}
-          disabled={isSending || isExecutingAction || isTranscribing}
-        >
-          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <rect x="9" y="3" width="6" height="12" rx="3" />
-            <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
-          </svg>
-        </button>
-        <textarea
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && !event.shiftKey) {
-              event.preventDefault();
-              void sendMessage(draft);
-            }
-          }}
-          placeholder={isListening ? "Estou a ouvir…" : "Escreve a tua mensagem…"}
-          aria-label="Mensagem para o assistente"
-          autoComplete="off"
-          maxLength={4000}
-          rows={1}
-          disabled={isSending}
-        />
-        <button
-          type="submit"
-          className="assistantSendButton"
-          aria-label="Enviar mensagem"
-          disabled={isSending || !draft.trim()}
-        >
-          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path d="m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13" />
-          </svg>
-        </button>
+      {attachmentUploadStatus && (
+        <p className="assistantAttachmentUploadStatus" role="status">{attachmentUploadStatus}</p>
+      )}
+      {(selectedPhotos.length > 0 || selectedFile) && (
+        <div className="assistantAttachmentSelection" aria-label="Anexos selecionados">
+          {selectedPhotos.map((photo) => (
+            <div className="assistantAttachmentChip" key={photo.id}>
+              <img src={photo.previewUrl} alt="" />
+              <span title={photo.name}>{photo.name}</span>
+              <button
+                type="button"
+                aria-label={`Remover ${photo.name}`}
+                onClick={() => removeSelectedPhoto(photo)}
+                disabled={isSending}
+              >
+                ×
+              </button>
+            </div>
+          ))}
+          {selectedFile && (
+            <div className="assistantAttachmentChip assistantAttachmentFileChip">
+              <Arquivo />
+              <span title={selectedFile.name}>{selectedFile.name}</span>
+              <button
+                type="button"
+                aria-label={`Remover ${selectedFile.name}`}
+                onClick={removeSelectedFile}
+                disabled={isSending}
+              >
+                ×
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+      {attachmentMenuOpen && mode === "text" && (
+        <div className="assistantAttachmentMenu" role="menu" aria-label="Tipo de anexo">
+          <button type="button" role="menuitem" onClick={() => photoFileInputRef.current?.click()}>
+            Fotografias <small>até 10 · 10 MB cada</small>
+          </button>
+          <button type="button" role="menuitem" onClick={() => attachmentFileInputRef.current?.click()}>
+            Um ficheiro <small>até 10 MB</small>
+          </button>
+        </div>
+      )}
+      <input
+        ref={photoFileInputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        multiple
+        onChange={handlePhotoSelection}
+        hidden
+      />
+      <input
+        ref={attachmentFileInputRef}
+        type="file"
+        onChange={handleAttachmentSelection}
+        hidden
+      />
+      <form className="composer-box assistantComposer" onSubmit={handleSubmit}>
+        <div className="ConteinerRightMenuBottomCaxa1">
+          <button
+            type="button"
+            aria-label="Anexar fotografia ou ficheiro"
+            aria-haspopup="menu"
+            aria-expanded={attachmentMenuOpen}
+            onClick={() => setAttachmentMenuOpen((open) => !open)}
+            disabled={isSending || mode !== "text"}
+          >
+            <Arquivo />
+          </button>
+        </div>
+        <div className="ConteinerRigtMenuBottomBoxsTop">
+          <div className="ConteinerRightMenuBottomCaxa2">
+            <textarea
+              ref={draftTextareaRef}
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.shiftKey) handleSubmit(event);
+              }}
+              placeholder={isListening ? "Estou a ouvir…" : "Escreve a tua mensagem…"}
+              aria-label="Mensagem para o assistente"
+              autoComplete="off"
+              maxLength={4000}
+              rows={1}
+              disabled={isSending}
+            />
+          </div>
+        </div>
+        <div className="ConteinerRightMenuBottomCaxa3">
+          <button
+            type="button"
+            className={`assistantMicButton${isListening ? " listening" : ""}`}
+            onClick={toggleListening}
+            aria-label={isListening ? "Parar e enviar mensagem de áudio" : "Falar ao microfone"}
+            title={isListening ? "Parar e enviar mensagem de áudio" : "Iniciar gravação de voz"}
+            aria-pressed={isListening}
+            disabled={isSending || isExecutingAction || isTranscribing}
+          >
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <rect x="9" y="3" width="6" height="12" rx="3" />
+              <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+            </svg>
+          </button>
+          <button
+            type="submit"
+            className="assistantSendButton"
+            aria-label="Enviar mensagem"
+            disabled={isSending || (!draft.trim() && !selectedPhotos.length && !selectedFile)}
+          >
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13" />
+            </svg>
+          </button>
+        </div>
       </form>
     </div>
   );

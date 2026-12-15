@@ -1322,6 +1322,22 @@ export default function ConteinerRightWindowMenssage() {
   };
   const formatarConteudo = (msg, souEu) => {
     const texto = msg?.menssagem;
+    if (Array.isArray(msg?.assistantAttachments) && msg.assistantAttachments.length > 0) {
+      return (
+        <div className="assistantUploadedMessage">
+          {typeof texto === "string" && texto.trim() && (
+            <p className="assistantUploadedMessageText">{texto}</p>
+          )}
+          <div className="assistantUploadedMessageAttachments">
+            {msg.assistantAttachments.map((attachment, index) => (
+              <div key={`${attachment.publicId || attachment.fileUrl}-${index}`}>
+                {renderMediaMessage(attachment, souEu)}
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    }
     if (typeof texto !== 'string') return texto;
 
     let parsed = {};

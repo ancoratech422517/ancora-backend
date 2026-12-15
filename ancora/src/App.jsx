@@ -325,7 +325,11 @@ function App() {
     >
       <OfflineSyncIndicator />
       {containerAtual !== "conteiner6" && !academyActive && !walletActive && (
-        <MenuConteinerLeft ativarConteiner={navegarParaConteiner} setDadosUsuario={setDados} />
+        <MenuConteinerLeft
+          ativarConteiner={navegarParaConteiner}
+          setDadosUsuario={setDados}
+          activeContainer={containerAtual}
+        />
       )}
       <div className="conteinerPrincipalConteudo">
         <Suspense fallback={<ContainerLoading overlay label="A carregar aba" />}>

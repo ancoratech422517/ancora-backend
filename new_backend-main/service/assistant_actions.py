@@ -100,7 +100,7 @@ def _function_tool(name, description, properties, required):
 ASSISTANT_ACTION_TOOLS = [
     _function_tool(
         "create_product",
-        "Preparar um produto para registo. O nome deve ter no máximo 65 caracteres. Não inventes dados em falta; pergunta primeiro. Pesquisa uma imagem no Openverse/Commons; se não houver resultado, usa a pesquisa web para encontrar um URL HTTPS direto e mostra a origem. Não marques uma licença web como verificada; pede confirmação de autorização comercial.",
+        "Preparar um produto para registo. O nome deve ter no máximo 65 caracteres. Não inventes dados em falta; pergunta primeiro. Se houver imagens anexadas à conversa, reutiliza uma delas e não peças novo carregamento nem uses image_query. Se o utilizador pedir uma imagem do próprio dispositivo mas ainda não tiver enviado nenhuma, prepara a ação sem image_query para que possa carregá-la no cartão de confirmação. Caso contrário, pesquisa uma imagem no Openverse/Commons; se não houver resultado, usa a pesquisa web para encontrar um URL HTTPS direto e mostra a origem. Não marques uma licença web como verificada; pede confirmação de autorização comercial.",
         {
             "nome_produto": {"type": "string", "maxLength": 65},
             "descricao_produto": {"type": "string"},
@@ -108,11 +108,11 @@ ASSISTANT_ACTION_TOOLS = [
             "preco_produto": {"type": "string"},
             "image_query": {"type": "string"},
         },
-        ["nome_produto", "descricao_produto", "tipo_produto", "preco_produto", "image_query"],
+        ["nome_produto", "descricao_produto", "tipo_produto", "preco_produto"],
     ),
     _function_tool(
         "create_publication",
-        "Preparar uma publicação social. Usa image_query apenas se o utilizador pedir ou se a publicação precisar de imagem; pesquisa no Openverse/Commons e, sem resultados, procura uma imagem pública na web. Mostra a origem e não inventes licença nem factos pessoais.",
+        "Preparar uma publicação social. Se houver imagens anexadas à conversa, reutiliza uma delas e não peças novo carregamento nem uses image_query. Caso contrário, usa image_query apenas se o utilizador pedir ou se a publicação precisar de imagem; pesquisa no Openverse/Commons e, sem resultados, procura uma imagem pública na web. Mostra a origem e não inventes licença nem factos pessoais.",
         {
             "texto": {"type": "string"},
             "localizacao": {"type": "string"},
@@ -122,7 +122,7 @@ ASSISTANT_ACTION_TOOLS = [
     ),
     _function_tool(
         "create_story",
-        "Preparar um estado para o chat principal da Âncora. Usa image_query apenas se pedirem ou se for necessário; pesquisa no Openverse/Commons e, sem resultados, procura uma imagem pública na web. Mostra a origem e não inventes licença nem dados pessoais.",
+        "Preparar um estado para o chat principal da Âncora. Se houver imagens anexadas à conversa, reutiliza uma delas e não peças novo carregamento nem uses image_query. Caso contrário, usa image_query apenas se pedirem ou se for necessário; pesquisa no Openverse/Commons e, sem resultados, procura uma imagem pública na web. Mostra a origem e não inventes licença nem dados pessoais.",
         {
             "texto": {"type": "string"},
             "image_query": {"type": "string"},
@@ -700,7 +700,7 @@ def _pending_action(user_id, action_type, data, images=None, requires_image=Fals
         "summary": summary,
         "images": images or [],
         "preview_image": data.get("img") if action_type == "anuncio" else None,
-        "can_upload_image": action_type == "produto" or requires_image,
+        "can_upload_image": action_type in {"produto", "publicacao", "estado", "anuncio"} or requires_image,
         "requires_image": requires_image,
     }
 
@@ -946,11 +946,10 @@ def prepare_assistant_action(user_id, tool_name, raw_arguments):
 
     required_fields = {
         "produto": {
-            "nome_produto": "nome, descrição, categoria, preço e pesquisa para a imagem",
-            "descricao_produto": "nome, descrição, categoria, preço e pesquisa para a imagem",
-            "tipo_produto": "nome, descrição, categoria, preço e pesquisa para a imagem",
-            "preco_produto": "nome, descrição, categoria, preço e pesquisa para a imagem",
-            "image_query": "nome, descrição, categoria, preço e pesquisa para a imagem",
+            "nome_produto": "nome, descrição, categoria e preço",
+            "descricao_produto": "nome, descrição, categoria e preço",
+            "tipo_produto": "nome, descrição, categoria e preço",
+            "preco_produto": "nome, descrição, categoria e preço",
         },
         "projecto": {
             "nome": "nome, cliente, estado, orçamento, prazo e progresso",
@@ -1013,8 +1012,11 @@ def prepare_assistant_action(user_id, tool_name, raw_arguments):
                 "descricao_produto": _string_value(raw_arguments, "descricao_produto", "descrição do produto", 4000),
                 "tipo_produto": _string_value(raw_arguments, "tipo_produto", "categoria", 255),
                 "preco_produto": _string_value(raw_arguments, "preco_produto", "preço", 100),
-                "image_query": _string_value(raw_arguments, "image_query", "pesquisa da imagem", 120),
+                "image_query": _string_value(
+                    raw_arguments, "image_query", "pesquisa da imagem", 120, optional=True
+                ),
             }
+            should_search_image = bool(data["image_query"])
             data.pop("image_query")
             product_context = {
                 "nome": data["nome_produto"],
@@ -1028,7 +1030,7 @@ def prepare_assistant_action(user_id, tool_name, raw_arguments):
                     product_context,
                     limit=2,
                 )
-                if unsplash_key
+                if unsplash_key and should_search_image
                 else []
             )
             requires_image = True
@@ -1401,7 +1403,7 @@ def execute_assistant_action(
                         "url_imagem_produto": product.url_imagem_produto,
                         "url_imagem_produto_blurhash": product.url_imagem_produto_blurhash,
                         "id_usuario": product.id_usuario,
-                        "data_registro": str(product.data_registro),
+                        "data_registro": str(getattr(product, "data_registro", None)),
                     }, namespace="/")
             except Exception:
                 current_app.logger.exception(

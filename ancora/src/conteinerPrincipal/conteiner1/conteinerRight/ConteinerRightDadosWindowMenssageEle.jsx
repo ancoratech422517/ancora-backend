@@ -38,7 +38,7 @@ export default function ConteinerRightDadosWindowMenssageEle ({texto , hora , no
       };
 
     return (
-        <div className="conteiner_block_mensage_chat" >
+        <div className={`conteiner_block_mensage_chat${isAssistant ? " assistantMessageRow" : ""}`}>
             <div className={`ConteinerRightDadosWindowMensageEle${isAssistant ? " assistantResponse" : ""}`} onDoubleClick={(e) => Selecionar_menssagem(e , id , nossa_sala, id_remitente, setIdMenssagem)} onClick={TirarSelecao}>
                 
                 <div className="iconeUserEle">

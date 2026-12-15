@@ -212,6 +212,16 @@
     color: var(--text-primary);
     text-align: left;
 }
+.Conteiner5WindowConteinerLeftQuickActions{
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+}
+.Conteiner5WindowConteinerLeftQuickActions .Conteiner5WindowConteinerLeftCRM{
+    margin: 0;
+}
 .Conteiner5WindowConteinerLeftScrollDados .Conteiner5WindowConteinerLeftCRM:hover{
     background: var(--surface-3);
 }

@@ -16,6 +16,7 @@ from models.database import (
 )
 from routes.api_assistente_ia import assistant_bp
 from service.assistant_actions import (
+    ASSISTANT_ACTION_TOOLS,
     execute_assistant_action,
     prepare_assistant_action,
     search_public_images,
@@ -105,6 +106,31 @@ class AssistantActionTests(unittest.TestCase):
                 planned["pending_action"]["token"],
                 0 if images else None,
             )[0]
+
+    def test_product_without_image_query_offers_local_upload(self):
+        product_tool = next(
+            tool["function"]
+            for tool in ASSISTANT_ACTION_TOOLS
+            if tool["function"]["name"] == "create_product"
+        )
+        self.assertNotIn("image_query", product_tool["parameters"]["required"])
+
+        arguments = {
+            "nome_produto": "Sapatilhas",
+            "descricao_produto": "Sapatilhas leves para corrida.",
+            "tipo_produto": "Calçado",
+            "preco_produto": "25000 Kz",
+        }
+        with self.app.app_context():
+            self.app.config["UNSPLASH_ACCESS_KEY"] = "test-key"
+            with patch("service.assistant_actions.curate_unsplash_product_images") as search_images:
+                planned = prepare_assistant_action(1, "create_product", arguments)
+
+        self.assertIn("pending_action", planned)
+        self.assertTrue(planned["pending_action"]["can_upload_image"])
+        self.assertTrue(planned["pending_action"]["requires_image"])
+        self.assertEqual(planned["pending_action"]["images"], [])
+        search_images.assert_not_called()
 
     def test_chat_previews_confirmed_project_and_replays_idempotently(self):
         provider_response = Mock()
