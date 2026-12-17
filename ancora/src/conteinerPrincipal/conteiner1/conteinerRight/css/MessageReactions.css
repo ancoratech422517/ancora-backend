@@ -187,9 +187,15 @@
     outline-offset: 2px;
 }
 
-@media (hover: none) {
-    .chatMessageReactionTrigger {
-        opacity: 0.6;
-        pointer-events: auto;
+@media (hover: none), (pointer: coarse) {
+    .chatMessageReactionShell .chatMessageReactionTrigger,
+    .chatMessageReactionShell:hover .chatMessageReactionTrigger,
+    .textoUserEle:hover .chatMessageReactionTrigger,
+    .textoUserMim:hover .chatMessageReactionTrigger,
+    .chatMessageReactionShell.is-picker-open .chatMessageReactionTrigger,
+    .chatMessageReactionTrigger:focus-visible {
+        visibility: hidden;
+        opacity: 0;
+        pointer-events: none;
     }
 }
