@@ -3,7 +3,8 @@ import { Selecionar_menssagem } from "./js/conteinerRightDadosMenssage";
 import { useUserStore } from "../../../useUseSotore";
 import { TirarSelecao } from "./js/TirarSelecao";
 import Perfil from "../../../assets/img_fundo_vazio/perfil.png"
-export default function ConteinerRightDadosWindowMenssageMim ({texto , hora , nome , fundo , id , nossa_sala , id_remitente , foto_usuario, mensagemOriginal, nomeOriginal}) {
+import MessageReactions from "./MessageReactions";
+export default function ConteinerRightDadosWindowMenssageMim ({texto , hora , nome , fundo , id , nossa_sala , id_remitente , foto_usuario, mensagemOriginal, nomeOriginal, reacoes, reactionsDisabled = false}) {
     const {socket , urlBancoDeDados} = useUserStore()
     const {setIdMenssagem} = useUserStore()
     const fotoPerfil = typeof foto_usuario === "string" ? foto_usuario.trim() : "";
@@ -23,6 +24,13 @@ export default function ConteinerRightDadosWindowMenssageMim ({texto , hora , no
         ? nome.split(" ").map(n => n[0]).join("").substring(0, 2).toUpperCase() 
         : "??";
     return (
+        <MessageReactions
+            messageId={id}
+            roomId={nossa_sala}
+            reactions={reacoes}
+            isOwn
+            disabled={reactionsDisabled}
+        >
         <div className="ConteinerRightDadosWindowMenssageMim" onDoubleClick={(e) => Selecionar_menssagem(e , id , nossa_sala, id_remitente, setIdMenssagem)} onClick={TirarSelecao}>
 
             <div className="ConteinerRightDadosWindowMenssageMimControls">
@@ -60,6 +68,7 @@ export default function ConteinerRightDadosWindowMenssageMim ({texto , hora , no
 
             
         </div>
+        </MessageReactions>
         
     )
 }

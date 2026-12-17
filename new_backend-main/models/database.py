@@ -122,6 +122,39 @@ class Menssagens(db.Model):
 
     dados_remitente = db.relationship("Usuario", foreign_keys=[id_remitente])
     dados_destinatario = db.relationship("Usuario", foreign_keys=[id_destinatario])
+    reacoes = db.relationship(
+        "MenssagemReacao",
+        back_populates="mensagem",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
+
+class MenssagemReacao(db.Model):
+    __tablename__ = "menssagem_reacoes"
+    __table_args__ = (
+        db.UniqueConstraint(
+            "mensagem_id",
+            "usuario_id",
+            name="uq_reacoes_mensagem_usuario",
+        ),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    mensagem_id = db.Column(
+        db.Integer,
+        db.ForeignKey("menssagens.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    usuario_id = db.Column(
+        db.Integer,
+        db.ForeignKey("usuarios.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    emoji = db.Column(db.String(32), nullable=False)
+
+    mensagem = db.relationship("Menssagens", back_populates="reacoes")
+    usuario = db.relationship("Usuario")
 
 class Registrar_produto(db.Model):
     __tablename__ = "Produto_usuario"

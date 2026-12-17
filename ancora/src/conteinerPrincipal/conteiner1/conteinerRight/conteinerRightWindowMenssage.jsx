@@ -1436,6 +1436,8 @@ if (isAudio) {
       foto_usuario={isAssistantChat ? dadosUsuario?.foto_usuario : ChatAtivo?.foto_usuario}
       mensagemOriginal={mensagemOriginal}
       nomeOriginal={nomeOriginal}
+      reacoes={msg.reacoes}
+      reactionsDisabled={isAssistantChat}
     />
   ) : (
     <ConteinerRightDadosWindowMenssageEle 
@@ -1451,6 +1453,8 @@ if (isAudio) {
       isAssistant={isAssistantChat}
       mensagemOriginal={mensagemOriginal}
       nomeOriginal={nomeOriginal}
+      reacoes={msg.reacoes}
+      reactionsDisabled={isAssistantChat}
     />
   );
 }           const meuGradiente = gerarGradienteElegante(msg.id_destinatario);
@@ -1489,6 +1493,8 @@ if (isAudio) {
                 foto_usuario = {isAssistantChat ? dadosUsuario?.foto_usuario : ChatAtivo?.foto_usuario}
                 mensagemOriginal={msg.reply_to_menssagem || msg.mensagemOriginal || msg.conteudoOriginal}
                 nomeOriginal={msg.reply_to_nome || msg.nome_original}
+                reacoes={msg.reacoes}
+                reactionsDisabled={isAssistantChat}
               />
             ) : (
               <ConteinerRightDadosWindowMenssageEle 
@@ -1504,6 +1510,8 @@ if (isAudio) {
                 isAssistant={isAssistantChat}
                 mensagemOriginal={msg.reply_to_menssagem || msg.mensagemOriginal || msg.conteudoOriginal}
                 nomeOriginal={msg.reply_to_nome || msg.nome_original}
+                reacoes={msg.reacoes}
+                reactionsDisabled={isAssistantChat}
               />
             );
           })}

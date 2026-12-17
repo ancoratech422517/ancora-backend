@@ -7,6 +7,7 @@ from routes.websoket_conectUser import get_user_id_from_cookie
 from service.chat_room_access import user_can_access_turma_chat_room
 from service.friend_access import users_are_unblocked_friends
 from service.chat_history_cache import get_chat_history, set_chat_history
+from service.message_reactions import obter_reacoes_mensagens
 
 @socketio.on("buscar_menssagens")
 def buscar_menssagens(data):
@@ -87,7 +88,15 @@ def buscar_menssagens(data):
                 "reply_to_nome": menssagem.reply_to_nome,
                 "client_message_id": menssagem.client_message_id,
             })
-        set_chat_history(nossa_sala, lista_menssagem)
+    ids_mensagens = [
+        mensagem["id"]
+        for mensagem in lista_menssagem
+        if isinstance(mensagem.get("id"), int)
+    ]
+    reacoes_por_mensagem = obter_reacoes_mensagens(ids_mensagens)
+    for mensagem in lista_menssagem:
+        mensagem["reacoes"] = reacoes_por_mensagem.get(mensagem.get("id"), [])
+    set_chat_history(nossa_sala, lista_menssagem)
 
     dados_users = {
         "id_remitente": usuario_id,

@@ -150,6 +150,7 @@ import routes.websoket_menssagem_visualizada
 import routes.websocket_nova_quantidade_de_menssagem
 import routes.websocket_Eliminar_menssagem
 import routes.websocket_Editar_menssagem
+import routes.websocket_reagir_menssagem
 import routes.websocket_notificar_compra_usuario
 #--------------------------------------------------
 import routes.websocket_convidar_usuario_turma

@@ -1,0 +1,197 @@
+.chatMessageReactionShell {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    width: 100%;
+    min-width: 0;
+    margin-block: 4px;
+
+}
+
+.chatMessageReactionShell.is-own {
+    align-items: flex-end;
+}
+
+.chatMessageReactionTrigger {
+    position: absolute;
+    z-index: 4;
+    top: -2%;
+    left: 36px;
+    width: 30px;
+    height: 30px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: #fff;
+    color: var(--text-secondary);
+    font-size: 19px;
+    line-height: 1;
+    opacity: 0;
+    pointer-events: none;
+    cursor: pointer;
+    box-shadow: none;
+    transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.chatMessageReactionShell.is-own .chatMessageReactionTrigger {
+    right: 38px;
+    left: auto;
+}
+
+.chatMessageReactionShell:hover .chatMessageReactionTrigger,
+.chatMessageReactionTrigger:focus-visible,
+.chatMessageReactionShell.is-picker-open .chatMessageReactionTrigger {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.chatMessageReactionTrigger:hover {
+    transform: scale(1.08);
+    background: #fff;
+}
+
+.chatMessageReactionPicker {
+    position: absolute;
+    z-index: 10;
+    top: 0;
+    left: 36px;
+    width: max-content;
+    max-width: calc(100vw - 24px);
+    padding: 4px;
+    border: 0;
+    border-radius: 999px;
+    background: #fff;
+    box-shadow: var(--shadow-md, 0 8px 24px #0000002b);
+    transform: translateY(-100%);
+}
+
+.chatMessageReactionPicker.is-expanded {
+    width: min(320px, calc(100vw - 24px));
+    padding: 0;
+    overflow: hidden;
+    border-radius: 12px;
+}
+
+.chatMessageReactionShell.is-own .chatMessageReactionPicker {
+    right: 38px;
+    left: auto;
+}
+
+.chatMessageReactionQuickPicker {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+}
+
+.chatMessageReactionQuickPicker button {
+    width: 34px;
+    height: 34px;
+    display: grid;
+    flex: 0 0 34px;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: #fff;
+    font-size: 22px;
+    line-height: 1;
+    cursor: pointer;
+    transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.chatMessageReactionQuickPicker button:hover,
+.chatMessageReactionQuickPicker button:focus-visible {
+    background: #f3f4f6;
+    transform: scale(1.1);
+}
+
+.chatMessageReactionQuickPicker .chatMessageReactionMore {
+    color: var(--text-secondary);
+    font-size: 26px;
+}
+
+.chatMessageReactionFullPicker {
+    width: 100%;
+    overflow: hidden;
+    border-radius: 12px;
+}
+
+.chatMessageReactionFullPicker > div {
+    width: 100% !important;
+}
+
+:root[data-theme="dark"] .chatMessageReactionPicker {
+    background: #1f2937;
+}
+
+:root[data-theme="dark"] .chatMessageReactionQuickPicker,
+:root[data-theme="dark"] .chatMessageReactionQuickPicker button {
+    background: #1f2937;
+}
+
+:root[data-theme="dark"] .chatMessageReactionQuickPicker button:hover,
+:root[data-theme="dark"] .chatMessageReactionQuickPicker button:focus-visible {
+    background: #374151;
+}
+
+.chatMessageReactionSummary {
+    z-index: 2;
+    display: flex;
+    flex-wrap: wrap;
+    align-self: flex-start;
+    gap: 4px;
+    margin: -4px 0 2px 38px;
+}
+
+.chatMessageReactionShell.is-own .chatMessageReactionSummary {
+    align-self: flex-end;
+    margin: -4px 38px 2px 0;
+}
+
+.chatMessageReactionSummary button {
+    min-width: 38px;
+    height: 27px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 2px 7px;
+    border: 0;
+    border-radius: 999px;
+    background: #fff;
+    color: var(--text-primary);
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.chatMessageReactionSummary button[aria-pressed="true"] {
+    background: #fff;
+    font-weight: 600;
+}
+
+.chatMessageReactionSummary button:focus-visible,
+.chatMessageReactionTrigger:focus-visible {
+    outline: 2px solid #9ca3af;
+    outline-offset: 2px;
+}
+
+@media (hover: none) {
+    .chatMessageReactionTrigger {
+        opacity: 0.6;
+        pointer-events: auto;
+    }
+}
+
+@media screen and (max-width: 480px) {
+    .chatMessageReactionPicker {
+        left: 12px;
+    }
+
+    .chatMessageReactionShell.is-own .chatMessageReactionPicker {
+        right: 38px;
+        left: auto;
+    }
+}

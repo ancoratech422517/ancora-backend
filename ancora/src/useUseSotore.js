@@ -421,6 +421,24 @@ export const useUserStore = create(
         cacheCurrentChat(state, menssagens)
         return { menssagens }
       }),
+      aplicarReacaoMensagem: (data) => set((state) => {
+        if (
+          !data
+          || !Array.isArray(data.reacoes)
+          || !state.ChatAtivo?.nossa_sala
+          || String(state.ChatAtivo.nossa_sala) !== String(data.nossa_sala)
+        ) return state
+
+        let mensagemEncontrada = false
+        const menssagens = state.menssagens.map((mensagem) => {
+          if (String(mensagem.id) !== String(data.id_mensagem)) return mensagem
+          mensagemEncontrada = true
+          return { ...mensagem, reacoes: data.reacoes }
+        })
+        if (!mensagemEncontrada) return state
+        cacheCurrentChat(state, menssagens)
+        return { menssagens }
+      }),
       setChatAtivo: (dadosChatAtivo) => set((state) => ({
         ChatAtivo: dadosChatAtivo,
         menssagens: [],
@@ -930,6 +948,10 @@ export const useUserStore = create(
                 get().buscar_notificacao(userId)
                 get().tocarSomRecebido()
               }
+            })
+
+            novoSocket.on("reacao_mensagem_atualizada", (data) => {
+              get().aplicarReacaoMensagem(data)
             })
 
             novoSocket.on("responsta_nova_quantidade_de_menssagem", (data) => {

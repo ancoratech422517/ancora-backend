@@ -3,7 +3,8 @@ import { useUserStore } from "../../../useUseSotore";
 import Perfil from "../../../assets/img_fundo_vazio/perfil.png"
 import { Selecionar_menssagem } from "./js/conteinerRightDadosMenssage";
 import { TirarSelecao } from "./js/TirarSelecao";
-export default function ConteinerRightDadosWindowMenssageEle ({texto , hora , nome , fundo , id , nossa_sala , id_remitente, foto_amigo, mensagemOriginal, nomeOriginal, isAssistant = false}) {
+import MessageReactions from "./MessageReactions";
+export default function ConteinerRightDadosWindowMenssageEle ({texto , hora , nome , fundo , id , nossa_sala , id_remitente, foto_amigo, mensagemOriginal, nomeOriginal, isAssistant = false, reacoes, reactionsDisabled = false}) {
     const iniciais = nome 
     ? nome.split(" ").map(n => n[0]).join("").substring(0, 2).toUpperCase() 
     : "??";
@@ -38,6 +39,12 @@ export default function ConteinerRightDadosWindowMenssageEle ({texto , hora , no
       };
 
     return (
+        <MessageReactions
+            messageId={id}
+            roomId={nossa_sala}
+            reactions={reacoes}
+            disabled={reactionsDisabled || isAssistant}
+        >
         <div className={`conteiner_block_mensage_chat${isAssistant ? " assistantMessageRow" : ""}`}>
             <div className={`ConteinerRightDadosWindowMensageEle${isAssistant ? " assistantResponse" : ""}`} onDoubleClick={(e) => Selecionar_menssagem(e , id , nossa_sala, id_remitente, setIdMenssagem)} onClick={TirarSelecao}>
                 
@@ -61,11 +68,14 @@ export default function ConteinerRightDadosWindowMenssageEle ({texto , hora , no
                             <em>{mensagemOriginal}</em>
                         </div>
                     )}
-                    <div className="textoUserMessage">{texto}</div>
+                    <div className="textoUserMessage">
+                        {texto}
+                    </div>
                 </div>
             </div>
             <span> {hora} </span>
         </div>
+        </MessageReactions>
 
     )
 }
