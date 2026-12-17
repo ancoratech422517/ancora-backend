@@ -69,7 +69,16 @@ export default function ConteinerRightDadosWindowMenssageEle ({texto , hora , no
                         </div>
                     )}
                     <div className="textoUserMessage">
-                        {texto}
+                        {isAssistant ? texto : (
+                            <MessageReactions
+                                messageId={id}
+                                roomId={nossa_sala}
+                                reactions={reacoes}
+                                disabled={reactionsDisabled}
+                            >
+                                {texto}
+                            </MessageReactions>
+                        )}
                     </div>
                 </div>
             </div>

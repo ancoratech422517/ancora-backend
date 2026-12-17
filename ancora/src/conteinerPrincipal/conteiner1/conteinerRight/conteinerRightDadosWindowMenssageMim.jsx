@@ -45,7 +45,15 @@ export default function ConteinerRightDadosWindowMenssageMim ({texto , hora , no
                                 </div>
                             )}
                                     
-                                <li id={id}>{texto}</li>
+                                <MessageReactions
+                                    messageId={id}
+                                    roomId={nossa_sala}
+                                    reactions={reacoes}
+                                    isOwn
+                                    disabled={reactionsDisabled}
+                                >
+                                    <li id={id}>{texto}</li>
+                                </MessageReactions>
                                 
                             </div>
                             <div className="IconeUserMim">

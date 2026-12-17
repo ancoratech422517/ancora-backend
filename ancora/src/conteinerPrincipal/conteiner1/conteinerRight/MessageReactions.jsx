@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import EmojiPicker, { Theme as EmojiTheme } from "emoji-picker-react";
 import { useUserStore } from "../../../useUseSotore";
@@ -17,7 +18,9 @@ export default function MessageReactions({
     const { socket, dadosUsuario, aplicarReacaoMensagem } = useUserStore();
     const [pickerOpen, setPickerOpen] = useState(false);
     const [morePickerOpen, setMorePickerOpen] = useState(false);
+    const [pickerPosition, setPickerPosition] = useState(null);
     const containerRef = useRef(null);
+    const pickerRef = useRef(null);
     const pressTimerRef = useRef(null);
     const pointerStartRef = useRef(null);
     const numericMessageId = Number(messageId);
@@ -35,7 +38,10 @@ export default function MessageReactions({
     useEffect(() => {
         if (!pickerOpen) return undefined;
         const closeOnOutsidePress = (event) => {
-            if (!containerRef.current?.contains(event.target)) {
+            if (
+                !containerRef.current?.contains(event.target)
+                && !pickerRef.current?.contains(event.target)
+            ) {
                 setPickerOpen(false);
                 setMorePickerOpen(false);
             }
@@ -43,6 +49,58 @@ export default function MessageReactions({
         document.addEventListener("pointerdown", closeOnOutsidePress);
         return () => document.removeEventListener("pointerdown", closeOnOutsidePress);
     }, [pickerOpen]);
+
+    useLayoutEffect(() => {
+        if (!pickerOpen) return undefined;
+
+        const updatePickerPosition = () => {
+            const message = containerRef.current?.closest(".textoUserEle, .textoUserMim");
+            const chatViewport = message?.closest(".ConteinerRightWindowMenssage");
+            if (!message || !chatViewport) return;
+
+            const messageRect = message.getBoundingClientRect();
+            const viewportRect = chatViewport.getBoundingClientRect();
+            const leftLimit = Math.max(8, viewportRect.left + 8);
+            const rightLimit = Math.min(window.innerWidth - 8, viewportRect.right - 8);
+            const topLimit = Math.max(8, viewportRect.top + 8);
+            const bottomLimit = Math.min(window.innerHeight - 8, viewportRect.bottom - 8);
+            const availableWidth = Math.max(0, rightLimit - leftLimit);
+            const availableHeight = Math.max(0, bottomLimit - topLimit);
+            if (!availableWidth || !availableHeight) return;
+
+            const width = Math.min(morePickerOpen ? 320 : 258, availableWidth);
+            const height = Math.min(morePickerOpen ? 394 : 42, availableHeight);
+            const gap = 8;
+            const aboveTop = messageRect.top - height - gap;
+            const belowTop = messageRect.bottom + gap;
+            const top = aboveTop >= topLimit
+                ? aboveTop
+                : belowTop + height <= bottomLimit
+                    ? belowTop
+                    : Math.min(Math.max(aboveTop, topLimit), bottomLimit - height);
+            const left = Math.min(
+                Math.max(messageRect.right - width, leftLimit),
+                rightLimit - width,
+            );
+
+            setPickerPosition({ top, left, width, height });
+        };
+
+        updatePickerPosition();
+        const message = containerRef.current?.closest(".textoUserEle, .textoUserMim");
+        const chatViewport = message?.closest(".ConteinerRightWindowMenssage");
+        chatViewport?.addEventListener("scroll", updatePickerPosition, { passive: true });
+        window.addEventListener("resize", updatePickerPosition);
+        window.visualViewport?.addEventListener("resize", updatePickerPosition);
+        window.visualViewport?.addEventListener("scroll", updatePickerPosition);
+
+        return () => {
+            chatViewport?.removeEventListener("scroll", updatePickerPosition);
+            window.removeEventListener("resize", updatePickerPosition);
+            window.visualViewport?.removeEventListener("resize", updatePickerPosition);
+            window.visualViewport?.removeEventListener("scroll", updatePickerPosition);
+        };
+    }, [pickerOpen, morePickerOpen]);
 
     const stopPressTimer = () => {
         if (pressTimerRef.current) clearTimeout(pressTimerRef.current);
@@ -102,7 +160,8 @@ export default function MessageReactions({
     };
 
     return (
-        <div
+        <>
+        <article
             ref={containerRef}
             className={`chatMessageReactionShell${isOwn ? " is-own" : " is-other"}${pickerOpen ? " is-picker-open" : ""}`}
             onPointerDown={startPressTimer}
@@ -131,59 +190,18 @@ export default function MessageReactions({
                         aria-label="Reagir à mensagem"
                         aria-expanded={pickerOpen}
                         title="Reagir à mensagem"
-                        onClick={() => {
+                        onClick={(event) => {
+                            event.stopPropagation();
                             setPickerOpen((open) => !open);
                             setMorePickerOpen(false);
                         }}
                     >
                         ☺
                     </button>
-                    {pickerOpen && (
-                        <div
-                            className={`chatMessageReactionPicker${morePickerOpen ? " is-expanded" : ""}`}
-                            onPointerDown={(event) => event.stopPropagation()}
-                            onClick={(event) => event.stopPropagation()}
-                        >
-                            <div className="chatMessageReactionQuickPicker" role="group" aria-label="Reações rápidas">
-                                {QUICK_REACTION_EMOJIS.map((emoji) => (
-                                    <button
-                                        type="button"
-                                        key={emoji}
-                                        aria-label={`Reagir com ${emoji}`}
-                                        onClick={() => reactWith(emoji)}
-                                    >
-                                        {emoji}
-                                    </button>
-                                ))}
-                                <button
-                                    type="button"
-                                    className="chatMessageReactionMore"
-                                    aria-label="Mais emojis"
-                                    aria-expanded={morePickerOpen}
-                                    title="Mais emojis"
-                                    onClick={() => setMorePickerOpen((open) => !open)}
-                                >
-                                    +
-                                </button>
-                            </div>
-                            {morePickerOpen && (
-                                <div className="chatMessageReactionFullPicker">
-                                    <EmojiPicker
-                                        aria-label="Escolher outro emoji de reação"
-                                        onEmojiClick={(emojiData) => reactWith(emojiData.emoji)}
-                                        theme={document.documentElement.dataset.theme === "dark"
-                                            ? EmojiTheme.DARK
-                                            : EmojiTheme.LIGHT}
-                                        width="100%"
-                                        height="360px"
-                                    />
-                                </div>
-                            )}
-                        </div>
-                    )}
                     {Array.isArray(reactions) && reactions.length > 0 && (
                         <div className="chatMessageReactionSummary" aria-label="Reações">
                             {reactions.map((reaction) => {
+                                const reactionCount = Number(reaction.count) || 0;
                                 const selected = reaction.user_ids?.some(
                                     (userId) => String(userId) === String(dadosUsuario?.id),
                                 ) || false;
@@ -191,13 +209,19 @@ export default function MessageReactions({
                                     <button
                                         type="button"
                                         key={reaction.emoji}
-                                        aria-label={`${reaction.emoji}, ${reaction.count} reações`}
+                                        className={reactionCount > 1 ? "has-count" : ""}
+                                        aria-label={`${reaction.emoji}, ${reactionCount} ${reactionCount === 1 ? "reação" : "reações"}`}
                                         aria-pressed={selected}
-                                        title={`${reaction.count} reações`}
-                                        onClick={() => reactWith(reaction.emoji)}
+                                        title={`${reactionCount} ${reactionCount === 1 ? "reação" : "reações"}`}
+                                        onClick={(event) => {
+                                            event.stopPropagation();
+                                            reactWith(reaction.emoji);
+                                        }}
                                     >
                                         <span>{reaction.emoji}</span>
-                                        <span>{reaction.count}</span>
+                                        {reactionCount > 1 && (
+                                            <span className="chatMessageReactionCount">{reactionCount}</span>
+                                        )}
                                     </button>
                                 );
                             })}
@@ -205,6 +229,67 @@ export default function MessageReactions({
                     )}
                 </>
             )}
-        </div>
+        </article>
+        {canReact && pickerOpen && pickerPosition && createPortal(
+            <div
+                ref={pickerRef}
+                className={`chatMessageReactionPicker${morePickerOpen ? " is-expanded" : ""}`}
+                style={{
+                    top: `${pickerPosition.top}px`,
+                    left: `${pickerPosition.left}px`,
+                    width: `${pickerPosition.width}px`,
+                    height: `${pickerPosition.height}px`,
+                    maxWidth: `${pickerPosition.width}px`,
+                    maxHeight: `${pickerPosition.height}px`,
+                    overflowY: morePickerOpen ? "auto" : "hidden",
+                }}
+                onPointerDown={(event) => event.stopPropagation()}
+                onClick={(event) => event.stopPropagation()}
+                onKeyDown={(event) => {
+                    if (event.key === "Escape") {
+                        if (morePickerOpen) setMorePickerOpen(false);
+                        else setPickerOpen(false);
+                    }
+                }}
+            >
+                <div className="chatMessageReactionQuickPicker" role="group" aria-label="Reações rápidas">
+                    {QUICK_REACTION_EMOJIS.map((emoji) => (
+                        <button
+                            type="button"
+                            key={emoji}
+                            aria-label={`Reagir com ${emoji}`}
+                            onClick={() => reactWith(emoji)}
+                        >
+                            {emoji}
+                        </button>
+                    ))}
+                    <button
+                        type="button"
+                        className="chatMessageReactionMore"
+                        aria-label="Mais emojis"
+                        aria-expanded={morePickerOpen}
+                        title="Mais emojis"
+                        onClick={() => setMorePickerOpen((open) => !open)}
+                    >
+                        +
+                    </button>
+                </div>
+                {morePickerOpen && (
+                    <div className="chatMessageReactionFullPicker">
+                        <EmojiPicker
+                            aria-label="Escolher outro emoji de reação"
+                            onEmojiClick={(emojiData) => reactWith(emojiData.emoji)}
+                            theme={document.documentElement.dataset.theme === "dark"
+                                ? EmojiTheme.DARK
+                                : EmojiTheme.LIGHT}
+                            width="100%"
+                            height="360px"
+                        />
+                    </div>
+                )}
+            </div>,
+            document.body,
+        )}
+        </>
     );
 }
