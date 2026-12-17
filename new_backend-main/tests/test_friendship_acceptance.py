@@ -1,11 +1,15 @@
 import unittest
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import ANY, patch
 
 from flask import Flask
 
 from models.database import Amigo, Amizade, Registrar_produto, Usuario, db
 from routes.websocket_aceitar_pedido_amizade import Aceitar_pedido_amizade
-from routes.websoket_conectUser import iniciar_conversa_produto
+from routes.websoket_conectUser import (
+    enviar_pedido_de_amizade,
+    iniciar_conversa_produto,
+)
 from service.api_meus_amigos_service import Meus_amigos
 
 
@@ -91,6 +95,40 @@ class FriendshipAcceptanceTests(unittest.TestCase):
                     tipo_notificacao="pedido_amizade",
                 ).count(),
                 0,
+            )
+
+    def test_friend_request_reaches_recipient_when_push_delivery_fails(self):
+        with self.app.app_context():
+            Amigo.query.delete()
+            Amizade.query.delete()
+
+            with patch(
+                "routes.websoket_conectUser.get_user_id_from_cookie",
+                return_value="1",
+            ), patch(
+                "routes.websoket_conectUser.request",
+                SimpleNamespace(sid="sender-socket"),
+            ), patch(
+                "routes.websoket_conectUser.emit"
+            ) as emit, patch(
+                "routes.websoket_conectUser.enviar_notificacao_pushy",
+                side_effect=RuntimeError("push provider unavailable"),
+            ):
+                enviar_pedido_de_amizade({"id_destinatario": 2})
+
+            self.assertEqual(
+                Amizade.query.filter_by(
+                    remetente_id=1,
+                    destinatario_id=2,
+                    tipo_notificacao="pedido_amizade",
+                    status="pendente",
+                ).count(),
+                1,
+            )
+            emit.assert_any_call(
+                "receber_notificacao",
+                ANY,
+                room="2",
             )
 
     def test_accepting_product_contact_enqueues_product_card_from_buyer(self):

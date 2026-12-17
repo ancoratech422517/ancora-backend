@@ -4,6 +4,7 @@
     box-sizing: border-box;
     height: 100%;
     display: flex;
+    border-left: 1px solid var(--border);
     border-right: 1px solid var(--border);
     background-color: var(--surface);
 }

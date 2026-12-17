@@ -329,12 +329,6 @@ export default function Home({
   return (
     <div className="site-shell" id="top">
       <Toaster position="top-center" />
-      <div className="topline">
-        <div className="container topline-inner">
-          <span><Sparkles size={13} /> Curadoria nova todas as semanas</span>
-          <span className="topline-right">{currency === "AOA" ? "Compra com vendedores da comunidade Âncora" : "Envio gratuito a partir de 50 €"} <ArrowRight size={13} /></span>
-        </div>
-      </div>
 
       <header className="site-header">
         <div className="container nav-wrap">

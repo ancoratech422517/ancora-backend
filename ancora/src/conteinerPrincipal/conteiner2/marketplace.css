@@ -6,7 +6,9 @@
   justify-items: start;
   gap: 8px;
 }
-
+main{
+  border-left: 1px solid var(--line);
+}
 .ancora-marketplace .product-card .product-bottom > span:last-child {
   width: 100%;
   max-width: none;
@@ -188,7 +190,7 @@
 .ancora-marketplace .topline-inner { display: flex; justify-content: space-between; align-items: center; min-height: 32px; }
 .ancora-marketplace .topline span { display: inline-flex; align-items: center; gap: 7px; }
 .ancora-marketplace .topline-right { color: #98d5ce; }
-.ancora-marketplace .site-header { background: rgba(248,248,245,.95); border-bottom: 1px solid var(--line); position: relative; z-index: 20; }
+.ancora-marketplace .site-header { background: rgba(248,248,245,.95); border-bottom: 1px solid var(--line); position: relative; z-index: 20; position: fixed; width: 100%; padding-right: 5%; }
 .ancora-marketplace .nav-wrap { min-height: 80px; display: flex; align-items: center; justify-content: space-between; gap: 30px; }
 .ancora-marketplace .brand { display: inline-flex; align-items: center; gap: 10px; font-family: 'Space Grotesk', sans-serif; font-weight: 600; letter-spacing: -.06em; font-size: 23px; white-space: nowrap; }
 .ancora-marketplace .brand-word span { color: var(--teal); }
@@ -209,7 +211,7 @@
 .ancora-marketplace .cart-action { background: transparent; display: inline-flex; gap: 6px; align-items: center; color: var(--ink); font-size: 12px; padding: 8px 0 8px 6px; }
 .ancora-marketplace .cart-action b { color: var(--teal); font-size: 11px; font-weight: 700; margin-left: 1px; }
 .ancora-marketplace .menu-toggle, .ancora-marketplace .mobile-search { display: none; }
-.ancora-marketplace .hero-section { padding: 76px 0 88px; background: var(--paper); }
+.ancora-marketplace .hero-section { padding: 76px 0 88px; background: var(--paper); padding-top: 9.7%; }
 .ancora-marketplace .hero-grid { display: grid; grid-template-columns: 45% 55%; align-items: center; min-height: 525px; }
 .ancora-marketplace .hero-copy { padding: 10px 0 0 6%; position: relative; z-index: 2; animation: ancora-marketplace-rise-in .7s both cubic-bezier(.2,.7,.2,1); }
 .ancora-marketplace .eyebrow { color: var(--teal-dark); text-transform: uppercase; letter-spacing: .16em; font-size: 10px; font-weight: 700; display: inline-flex; gap: 9px; align-items: center; }

@@ -9,7 +9,7 @@
     justify-content: space-between;
     background: var(--surface-deep);
     z-index: 1;
-
+    
 }
 @media screen and (max-width: 700px) {
     .menuConteinerLeft{

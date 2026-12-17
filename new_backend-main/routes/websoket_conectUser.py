@@ -156,18 +156,6 @@ def enviar_pedido_de_amizade(data):
             room=request.sid,
         )
 
-    enviar_notificacao_pushy(
-        id_destinatario,
-        "Novo pedido de amizade",
-        f"{nome_remitente} quer ser seu amigo",
-        {
-            "type": "notification",
-            "notification_type": "pedido_amizade",
-            "sender_id": id_remitente_int
-        },
-        enviar_para_online=True
-    )
-
     emit("receber_notificacao", {
         "id": novo_pedido.id,
         "de_id": id_remitente_int,
@@ -177,6 +165,23 @@ def enviar_pedido_de_amizade(data):
         "foto_usuario": foto_usuario,
         "status": "pendente"
     }, room=str(id_destinatario))
+
+    try:
+        enviar_notificacao_pushy(
+            id_destinatario,
+            "Novo pedido de amizade",
+            f"{nome_remitente} quer ser seu amigo",
+            {
+                "type": "notification",
+                "notification_type": "pedido_amizade",
+                "sender_id": id_remitente_int
+            },
+            enviar_para_online=True
+        )
+    except Exception:
+        current_app.logger.exception(
+            "Falha ao enviar notificação push do pedido de amizade"
+        )
     
     emit("sucesso_operacao", {"msg": "Pedido enviado"}, room=request.sid)
 

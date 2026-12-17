@@ -135,7 +135,7 @@ body{
   --gray-500: #aabbb9;
   --gray-700: #d0dcda;
   --gray-900: #edf4f2;
-  --white: #1f1f1f;
+  --white: #111111;
   --black: #f5faf9;
   --primary: #2ac1b0;
   --primary-dark: #16a394;
@@ -143,9 +143,9 @@ body{
   --primary-overlay: rgba(42, 193, 176, 0.2);
   --primary-overlay-soft: rgba(42, 193, 176, 0.12);
   --accent: #edf4f2;
-  --surface: #1f1f1f;
-  --surface-2: #1f1f1f;
-  --surface-3: #292929;
+  --surface: #181818;
+  --surface-2: #131313;
+  --surface-3: #202020;
   --border: #303030;
   --text-primary: #edf4f2;
   --text-secondary: #aabbb9;
@@ -157,7 +157,7 @@ body{
   --status-online: #3ddc97;
   --surface-hover: #2a2a2a;
   --surface-sunken: #181818;
-  --surface-deep: #1f1f1f;
+  --surface-deep: #181818;
   --chat-wallpaper: url("./assets/fundo/chat-claro.png") center / cover no-repeat;
   --chat-dot-color: #303030;
   --chat-message-own-bg: #146b64;
