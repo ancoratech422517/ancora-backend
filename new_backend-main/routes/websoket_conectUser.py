@@ -77,7 +77,7 @@ def handle_autenticar():
     return {"ok": True, "usuario_id": usuario_id}
 
 @socketio.on('disconnect')
-def handle_disconnect():
+def handle_disconnect(reason=None):
     registrar_saida_socket(request.sid)
     usuario_id_desconectado = usuarios_por_sid.pop(request.sid, None)
     if usuario_id_desconectado:

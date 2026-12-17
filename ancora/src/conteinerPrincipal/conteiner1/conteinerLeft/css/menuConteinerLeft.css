@@ -10,6 +10,7 @@
     background: var(--surface-deep);
     z-index: 1;
     
+    
 }
 @media screen and (max-width: 700px) {
     .menuConteinerLeft{
@@ -17,6 +18,8 @@
         height: auto;
         flex: 0 0 10%;
         flex-direction: row;
-        border-radius: 10% 8% 0px 0px
+        border-radius: 10% 15% 0px 0px;
+        border-top: 4px solid teal;
+        
     }
 }

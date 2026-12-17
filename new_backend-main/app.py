@@ -338,7 +338,7 @@ os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
 
 db.init_app(app)
 migrate = Migrate(app, db)
-socketio.init_app(app)
+socketio.init_app(app, message_queue=os.environ.get("REDIS_URL") or None)
 
 def setup_database():
     with app.app_context():

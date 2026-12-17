@@ -5,12 +5,97 @@ from unittest.mock import ANY, patch
 from flask import Flask
 
 from models.database import Amigo, Amizade, Registrar_produto, Usuario, db
+from routes.websocket import socketio
 from routes.websocket_aceitar_pedido_amizade import Aceitar_pedido_amizade
 from routes.websoket_conectUser import (
     enviar_pedido_de_amizade,
     iniciar_conversa_produto,
 )
 from service.api_meus_amigos_service import Meus_amigos
+
+
+class FriendRequestSocketDeliveryTests(unittest.TestCase):
+    def setUp(self):
+        self.app = Flask(__name__)
+        self.app.config.update(
+            SQLALCHEMY_DATABASE_URI="sqlite://",
+            SQLALCHEMY_TRACK_MODIFICATIONS=False,
+            TESTING=True,
+        )
+        db.init_app(self.app)
+        socketio.init_app(self.app, message_queue=None)
+        with self.app.app_context():
+            db.create_all()
+            db.session.add_all([
+                Usuario(
+                    id=user_id,
+                    nome=f"Pessoa {user_id}",
+                    telefone=str(user_id),
+                    senha_hash="hash",
+                    email=f"pessoa{user_id}@example.test",
+                    data_nascimento="1990-01-01",
+                    codigo_convite=f"SOCKET{user_id}",
+                )
+                for user_id in (1, 2)
+            ])
+            db.session.commit()
+
+    def tearDown(self):
+        with self.app.app_context():
+            db.session.remove()
+            db.drop_all()
+
+    def test_authenticated_sender_request_is_delivered_to_recipient_room(self):
+        class TestTokenManager:
+            def verify(self, token):
+                return {
+                    "sub": token,
+                    "token_type": "access",
+                    "roles": ["user"],
+                    "exp": 4102444800,
+                }
+
+        with patch(
+            "routes.websoket_conectUser.access_token_manager",
+            return_value=TestTokenManager(),
+        ), patch("routes.websoket_conectUser.record_security_event"):
+            recipient = socketio.test_client(
+                self.app,
+                auth={"token": "2"},
+            )
+            sender = socketio.test_client(
+                self.app,
+                auth={"token": "1"},
+            )
+            try:
+                self.assertTrue(sender.is_connected())
+                self.assertTrue(recipient.is_connected())
+                sender.get_received()
+                recipient.get_received()
+                self.assertEqual(
+                    sender.emit("autenticar", callback=True),
+                    {"ok": True, "usuario_id": "1"},
+                )
+
+                sender.emit("enviar_pedido_de_amizade", {"id_destinatario": 2})
+
+                recipient_events = recipient.get_received()
+                notification = next(
+                    event for event in recipient_events
+                    if event["name"] == "receber_notificacao"
+                )
+                self.assertEqual(
+                    notification["args"][0]["tipo_notificacao"],
+                    "pedido_amizade",
+                )
+                self.assertEqual(notification["args"][0]["de_id"], 1)
+                self.assertTrue(any(
+                    event["name"] == "sucesso_operacao"
+                    for event in sender.get_received()
+                ))
+            finally:
+                sender.disconnect()
+                recipient.disconnect()
 
 
 class FriendshipAcceptanceTests(unittest.TestCase):

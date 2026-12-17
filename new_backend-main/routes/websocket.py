@@ -31,6 +31,5 @@ socketio = SocketIO(
     engineio_logger=debug_enabled,
     async_mode="gevent",
     cors_allowed_origins=CORS_ALLOWED_ORIGINS,
-    message_queue=os.environ.get("REDIS_URL") or None,
     channel="ancora",
 )
