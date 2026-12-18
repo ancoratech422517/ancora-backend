@@ -1401,6 +1401,17 @@ export default function ConteinerRightWindowMenssage() {
         <>
           {menssagens.map((msg, index) => {
             const souEu = String(msg.id_remitente) === String(dadosUsuario?.id);
+            const mensagemAnterior = index > 0 ? menssagens[index - 1] : null;
+            const mesmoRemetenteAnterior = Boolean(
+              mensagemAnterior
+              && mensagemAnterior.id_remitente != null
+              && msg.id_remitente != null
+              && String(mensagemAnterior.id_remitente) === String(msg.id_remitente)
+            );
+            const tipoAnteriorDiferente = Boolean(
+              mensagemAnterior
+              && (String(mensagemAnterior.id_remitente) === String(dadosUsuario?.id)) !== souEu
+            );
             const isAudio = typeof msg.menssagem === 'string' && msg.menssagem.startsWith("data:audio");
             const mensagemOriginal = msg.reply_to_menssagem || msg.mensagemOriginal || msg.conteudoOriginal;
             const nomeOriginal = msg.reply_to_nome || msg.nome_original;
@@ -1445,6 +1456,8 @@ if (isAudio) {
       nomeOriginal={nomeOriginal}
       reacoes={msg.reacoes}
       reactionsDisabled={isAssistantChat}
+      isGroupedMessage={mesmoRemetenteAnterior}
+      isDifferentTypeFromPrevious={tipoAnteriorDiferente}
     />
   ) : (
     <ConteinerRightDadosWindowMenssageEle 
@@ -1462,6 +1475,8 @@ if (isAudio) {
       nomeOriginal={nomeOriginal}
       reacoes={msg.reacoes}
       reactionsDisabled={isAssistantChat}
+      isGroupedMessage={mesmoRemetenteAnterior}
+      isDifferentTypeFromPrevious={tipoAnteriorDiferente}
     />
   );
 }           const meuGradiente = gerarGradienteElegante(msg.id_destinatario);
@@ -1502,6 +1517,8 @@ if (isAudio) {
                 nomeOriginal={msg.reply_to_nome || msg.nome_original}
                 reacoes={msg.reacoes}
                 reactionsDisabled={isAssistantChat}
+                isGroupedMessage={mesmoRemetenteAnterior}
+                isDifferentTypeFromPrevious={tipoAnteriorDiferente}
               />
             ) : (
               <ConteinerRightDadosWindowMenssageEle 
@@ -1519,6 +1536,8 @@ if (isAudio) {
                 nomeOriginal={msg.reply_to_nome || msg.nome_original}
                 reacoes={msg.reacoes}
                 reactionsDisabled={isAssistantChat}
+                isGroupedMessage={mesmoRemetenteAnterior}
+                isDifferentTypeFromPrevious={tipoAnteriorDiferente}
               />
             );
           })}

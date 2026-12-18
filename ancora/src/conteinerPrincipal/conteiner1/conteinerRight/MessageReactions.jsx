@@ -13,6 +13,8 @@ export default function MessageReactions({
     reactions = [],
     isOwn = false,
     disabled = false,
+    showSummary = true,
+    summaryInFlow = false,
     children,
 }) {
     const { socket, dadosUsuario, aplicarReacaoMensagem } = useUserStore();
@@ -198,8 +200,11 @@ export default function MessageReactions({
                     >
                         ☺
                     </button>
-                    {Array.isArray(reactions) && reactions.length > 0 && (
-                        <div className="chatMessageReactionSummary" aria-label="Reações">
+                    {showSummary && Array.isArray(reactions) && reactions.length > 0 && (
+                        <div
+                            className={`chatMessageReactionSummary${summaryInFlow ? " in-flow" : ""}${isOwn ? " is-own" : " is-other"}`}
+                            aria-label="Reações"
+                        >
                             {reactions.map((reaction) => {
                                 const reactionCount = Number(reaction.count) || 0;
                                 const selected = reaction.user_ids?.some(

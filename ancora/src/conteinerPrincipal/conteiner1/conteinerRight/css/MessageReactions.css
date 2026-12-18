@@ -130,6 +130,28 @@
     margin: 0;
 }
 
+.chatMessageReactionSummary.in-flow {
+    position: relative;
+    top: auto;
+    right: auto;
+    bottom: auto;
+    left: auto;
+    box-sizing: border-box;
+    width: fit-content;
+    max-width: min(550px, calc(100% - 36px));
+    margin-top: -10px;
+}
+
+.chatMessageReactionSummary.in-flow.is-own {
+    margin-right: 18px;
+    margin-left: auto;
+}
+
+.chatMessageReactionSummary.in-flow.is-other {
+    margin-right: auto;
+    margin-left: 18px;
+}
+
 .chatMessageReactionSummary button {
     min-width: 27px;
     height: 25px;

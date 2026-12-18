@@ -4,7 +4,7 @@ import { useUserStore } from "../../../useUseSotore";
 import { TirarSelecao } from "./js/TirarSelecao";
 import Perfil from "../../../assets/img_fundo_vazio/perfil.png"
 import MessageReactions from "./MessageReactions";
-export default function ConteinerRightDadosWindowMenssageMim ({texto , hora , nome , fundo , id , nossa_sala , id_remitente , foto_usuario, mensagemOriginal, nomeOriginal, reacoes, reactionsDisabled = false}) {
+export default function ConteinerRightDadosWindowMenssageMim ({texto , hora , nome , fundo , id , nossa_sala , id_remitente , foto_usuario, mensagemOriginal, nomeOriginal, reacoes, reactionsDisabled = false, isGroupedMessage = false, isDifferentTypeFromPrevious = false}) {
     const {socket , urlBancoDeDados} = useUserStore()
     const {setIdMenssagem} = useUserStore()
     const fotoPerfil = typeof foto_usuario === "string" ? foto_usuario.trim() : "";
@@ -30,8 +30,9 @@ export default function ConteinerRightDadosWindowMenssageMim ({texto , hora , no
             reactions={reacoes}
             isOwn
             disabled={reactionsDisabled}
+            summaryInFlow
         >
-        <div className="ConteinerRightDadosWindowMenssageMim" onDoubleClick={(e) => Selecionar_menssagem(e , id , nossa_sala, id_remitente, setIdMenssagem)} onClick={TirarSelecao}>
+        <div className={`ConteinerRightDadosWindowMenssageMim${isGroupedMessage ? " groupedMessage" : ""}${isDifferentTypeFromPrevious ? " differentMessageType" : ""}`} onDoubleClick={(e) => Selecionar_menssagem(e , id , nossa_sala, id_remitente, setIdMenssagem)} onClick={TirarSelecao}>
 
             <div className="ConteinerRightDadosWindowMenssageMimControls">
                     <div className="conteiner_block_mensage_chat">
@@ -51,8 +52,10 @@ export default function ConteinerRightDadosWindowMenssageMim ({texto , hora , no
                                     reactions={reacoes}
                                     isOwn
                                     disabled={reactionsDisabled}
+                                    showSummary={false}
                                 >
                                     <li id={id}>{texto}</li>
+                                    <span className="horaMim"> {hora} </span>
                                 </MessageReactions>
                                 
                             </div>
@@ -69,7 +72,7 @@ export default function ConteinerRightDadosWindowMenssageMim ({texto , hora , no
                                 </div>
                             </div>
                         </div>
-                        <span className="horaMim"> {hora} </span>
+                        
                     </div>
 
             </div>
