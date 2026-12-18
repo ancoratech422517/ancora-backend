@@ -4,7 +4,7 @@ from unittest.mock import ANY, patch
 
 from flask import Flask
 
-from models.database import Amigo, Amizade, Registrar_produto, Usuario, db
+from models.database import Amigo, Amizade, Menssagens, Registrar_produto, Usuario, db
 from routes.websocket import socketio
 from routes.websocket_aceitar_pedido_amizade import Aceitar_pedido_amizade
 from routes.websoket_conectUser import (
@@ -180,6 +180,54 @@ class FriendshipAcceptanceTests(unittest.TestCase):
                     tipo_notificacao="pedido_amizade",
                 ).count(),
                 0,
+            )
+
+    def test_friend_list_keeps_latest_persisted_conversation_first(self):
+        with self.app.app_context():
+            amigo_novo = Usuario(
+                id=3,
+                nome="Pessoa 3",
+                telefone="300",
+                senha_hash="hash",
+                email="pessoa3@example.test",
+                data_nascimento="1990-01-01",
+                codigo_convite="TEST300",
+            )
+            db.session.add(amigo_novo)
+            db.session.add(Amigo(
+                id_usuario=1,
+                id_amigo=3,
+                foto_amigo="none",
+                nossa_sala="sala_1_3",
+            ))
+            db.session.add_all([
+                Menssagens(
+                    id_remitente=2,
+                    id_destinatario=1,
+                    nome_remitente="Pessoa 2",
+                    nome_destinatario="Pessoa 1",
+                    nossa_sala="sala_1_2",
+                    menssagem="Conversa anterior",
+                    data_envio="23:59",
+                ),
+                Menssagens(
+                    id_remitente=3,
+                    id_destinatario=1,
+                    nome_remitente="Pessoa 3",
+                    nome_destinatario="Pessoa 1",
+                    nossa_sala="sala_1_3",
+                    menssagem="Conversa mais recente",
+                    data_envio="00:01",
+                ),
+            ])
+            db.session.commit()
+
+            amigos = Meus_amigos.Listar_todos_meus_amigos(1)
+
+            self.assertEqual([amigo["id_amigo"] for amigo in amigos], [3, 2])
+            self.assertGreater(
+                amigos[0]["ultima_menssagem_id"],
+                amigos[1]["ultima_menssagem_id"],
             )
 
     def test_friend_request_reaches_recipient_when_push_delivery_fails(self):

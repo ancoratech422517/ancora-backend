@@ -6,7 +6,6 @@ import Button7 from "../../components/conteinerComponentesJsx/btn7";
 import Button9 from "../../components/conteinerComponentesJsx/btn9";
 import { useUserStore } from "../../../useUseSotore";
 import { ASSISTANT_CHAT_TYPE, createAssistantChat } from "../../assistente/assistantConfig";
-import { EsconderMenuMobileRight } from "../conteinerRight/js/menuMobile";
 
 export default function BoxTopMenuConteinerLeft({ativarConteiner, setDadosUsuario, activeContainer}){
     const {
@@ -21,7 +20,6 @@ export default function BoxTopMenuConteinerLeft({ativarConteiner, setDadosUsuari
         if (!assistantActive) {
             openAssistantChat(createAssistantChat(dadosUsuario?.id));
         }
-        EsconderMenuMobileRight(setMostrarChat);
         setMostrarChat(true);
         ativarConteiner("conteiner1");
     };

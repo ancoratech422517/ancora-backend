@@ -329,23 +329,21 @@
       min-height: 0;
     }
     .conteinerPrincipal.assistantOpen{
-      flex-direction: column;
+      flex-direction: column-reverse;
     }
     .conteinerPrincipal.academyOpen{
       flex-direction: column;
     }
-    .conteinerPrincipal.assistantOpen > .menuConteinerLeft{
-      display:none;
-    }
     .conteinerPrincipal.assistantOpen > .conteinerPrincipalConteudo{
       width:100%;
-      flex:1 1 100%;
+      flex:1 1 0;
+      min-height:0;
     }
     .conteinerPrincipalConteudo{
       height: auto;
     }
     .conteinerPrincipal.assistantOpen > .conteinerPrincipalConteudo{
-      height: 100%;
+      height: auto;
       min-height: 0;
     }
     .ConteinerViseualizacaoVideoTurma .ConteinerViseualizacaoVideoTurmaConteiner{

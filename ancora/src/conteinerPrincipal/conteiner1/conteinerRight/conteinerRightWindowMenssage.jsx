@@ -17,6 +17,7 @@ import AssistantLogo from "../../../assets/IMGPERFIL.png";
 import ImageDefault from "../../../assets/image_card.png";
 import { formatKwanzas } from "../../../utils/formatCurrency";
 import optimizedCloudinaryImageUrl from "../../../utils/optimizedCloudinaryImageUrl";
+import { toast } from "sonner";
 
 const AssistantMessageContent = lazy(() => import("../../assistente/AssistantMessageContent"));
 
@@ -119,7 +120,7 @@ const StatusVisualizacao = ({ lida, statusAmigo, isAudio = false, pending = fals
 // --- PLAYER DE ÁUDIO --- (mantido exatamente igual)
 // --- PLAYER DE ÁUDIO — ONDAS DUPLAS ---
 const PlayerAudioCustomizado = ({ src, isMyMessage = false, currentlyPlayingSrc, onPlayStart, onPlayStop, containerBgOverride = null }) => {
-  const cachedSrc = useCachedMedia(src, "audio", true);
+  const { imageSrc: cachedSrc } = useCachedMedia(src, "audio", true);
   const [progresso, setProgresso] = useState(0); // 0–1
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -152,14 +153,20 @@ const PlayerAudioCustomizado = ({ src, isMyMessage = false, currentlyPlayingSrc,
     return `${min}:${seg < 10 ? "0" : ""}${seg}`;
   };
 
-  const alternarPlay = () => {
+  const alternarPlay = async () => {
     if (!audioRef.current) return;
     if (isPlaying) {
       audioRef.current.pause();
       onPlayStop();
     } else {
-      audioRef.current.play().catch(() => {});
-      onPlayStart(src, audioRef.current);
+      try {
+        await audioRef.current.play();
+        onPlayStart(src, audioRef.current);
+      } catch (error) {
+        console.error("Não foi possível reproduzir a mensagem de áudio:", error);
+        onPlayStop();
+        toast.error("Não foi possível reproduzir este áudio neste dispositivo.");
+      }
     }
   };
 

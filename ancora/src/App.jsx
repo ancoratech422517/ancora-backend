@@ -1,5 +1,6 @@
 import { Component, lazy, Suspense, useState, useEffect, useLayoutEffect, useRef } from 'react'
 import './App.css'
+import Conteiner6 from "./conteinerPrincipal/conteiner6/conteiner6"
 const Conteiner1 = lazy(() => import("./conteinerPrincipal/conteiner1/conteiner1"))
 const Conteiner2 = lazy(() => import('./conteinerPrincipal/conteiner2/conteiner2'))
 const Conteiner3 = lazy(() => import('./conteinerPrincipal/conteiner3/conteiner3'))
@@ -7,7 +8,6 @@ const Conteiner4 = lazy(() => import('./conteinerPrincipal/conteiner4/conteiner4
 const Conteiner5 = lazy(() => import('./conteinerPrincipal/conteiner5/conteiner5'))
 const CarteiraDigital = lazy(() => import('./conteinerPrincipal/conteiner5/CarteiraDigital'))
 const AncoraAcademy = lazy(() => import('./conteinerPrincipal/academy/AncoraAcademy'))
-const Conteiner6 = lazy(() => import("./conteinerPrincipal/conteiner6/conteiner6"))
 const Conteiner8 = lazy(() => import('./conteinerPrincipal/conteiner8/conteiner8'))
 import MenuConteinerLeft from './conteinerPrincipal/conteiner1/conteinerLeft/menuConteinerLeft'
 import Conteiner_Animacao_Chamada_Grupo from './conteinerPrincipal/conteiner-animacao/conteiner-animacao-chamada/conteiner-animacao-chamada.jsx'

@@ -1,4 +1,3 @@
-from datetime import datetime
 from models.database import Amigo, Menssagens, Usuario
 from service.chat_message_format import format_chat_message_preview
 from routes.websoket_conectUser import usuarios_online
@@ -33,6 +32,7 @@ class Meus_amigos:
 
       lastMensssage = ""
       HoraMenssagem = None  # Inicializa como None por segurança
+      ultima_menssagem_id = None
       ultima_menssagem_remitente_id = None
       ultima_menssagem_lida = False
 
@@ -45,6 +45,7 @@ class Meus_amigos:
         if ultima_menssagem:
           lastMensssage = format_chat_message_preview(ultima_menssagem.menssagem)
           HoraMenssagem = ultima_menssagem.data_envio
+          ultima_menssagem_id = ultima_menssagem.id
           ultima_menssagem_remitente_id = ultima_menssagem.id_remitente
           ultima_menssagem_lida = bool(ultima_menssagem.lida)
       except Exception as erro:
@@ -72,6 +73,7 @@ class Meus_amigos:
           "quantidade_menssagem_nao_lida": quantidade_menssagem_nao_lida,
           "status": status,
           "ultima_menssagem": lastMensssage,
+          "ultima_menssagem_id": ultima_menssagem_id,
           "ultima_menssagem_remitente_id": ultima_menssagem_remitente_id,
           "ultima_menssagem_lida": ultima_menssagem_lida,
           "HoraMenssagem": HoraMenssagem,
@@ -81,19 +83,9 @@ class Meus_amigos:
           "telefone_amigo":amigo.dados_amigo.telefone
       })
 
-    # --- ORDENAÇÃO PELO MAIS RECENTE (SEGURA) ---
-    def parse_data(item):
-      val = item["HoraMenssagem"]
-      if val is None:
-        return datetime.min
-      # Se por acaso vier como string, converte para datetime de forma segura
-      if isinstance(val, str):
-        try:
-          return datetime.fromisoformat(val.replace("Z", "+00:00"))
-        except ValueError:
-          return datetime.min
-      return val
-
-    lista_amigo.sort(key=parse_data, reverse=True)
+    lista_amigo.sort(
+        key=lambda item: item["ultima_menssagem_id"] or 0,
+        reverse=True,
+    )
 
     return lista_amigo
