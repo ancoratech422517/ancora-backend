@@ -41,6 +41,7 @@ export default function GeralChatAmigo ({setViewChat}) {
             dados_total_amigo["TotalAmigoUsuario"] = dados.TotalAmigoUsuario
         })
 
+
         DADOSTOTALTURMAUSUARIO.map((dados)=>{
             dados_total_turma["TotalTurmaUsuario"] = dados.TotalTurmaUsuario
         })

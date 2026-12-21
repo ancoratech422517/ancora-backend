@@ -17,6 +17,7 @@
     justify-content: center;
     border-right: 2px solid var(--primary-dark);
     border-bottom: 3px solid var(--primary-dark);
+    box-shadow: inset 0px 0px 4px 2px #11111222;
 
 }
 .widgetTurma svg{

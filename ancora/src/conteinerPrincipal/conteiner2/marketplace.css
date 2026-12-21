@@ -178,7 +178,10 @@ main{
 .ancora-marketplace button, .ancora-marketplace a { -webkit-tap-highlight-color: transparent; }
 .ancora-marketplace a { color: inherit; text-decoration: none; }
 .ancora-marketplace button { border: 0; }
-.ancora-marketplace .container { width: 100%; max-width: none; padding: 0 32px; margin: 0 auto; }
+.branco{
+  background-color: var(--white);
+}
+.ancora-marketplace .container { width: 100%; max-width: none; padding: 0 32px; margin: 0 auto;}
 .ancora-marketplace { position: relative; display: block; flex: 1 1 auto; align-self: stretch; width: 100%; max-width: none; min-width: 0; height: 100%; overflow-x: hidden; overflow-y: auto; }
 .ancora-marketplace .site-shell { display: block; width: 100%; max-width: none; min-width: 0; min-height: 100%; overflow: visible; }
 .ancora-marketplace svg { color: inherit; }

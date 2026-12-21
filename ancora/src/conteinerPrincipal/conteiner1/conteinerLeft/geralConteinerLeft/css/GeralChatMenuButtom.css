@@ -15,21 +15,25 @@
     padding: 8px 4px;
     border-radius: 20px;
     background-color: var(--surface-3);
-    border: 1px solid var(--border);
+    /* border: 0.5px solid var(--border); */
     display: flex;
     text-align: center;
     align-items: center;
     justify-content: center;
+
     font-size: clamp(10px, 2.8vw, 12px);
     color: var(--text-primary);
     cursor: pointer;
     transition: .2s ease;
     font-weight: 400;
     white-space: nowrap;
+    background-color: var(--white);
+    border-bottom: 1px solid var(--border);
 }
 .GeralChatMenuButtomText:not(.ativar_opcao):hover{
     transition: .2s ease;
-    background-color: var(--surface-hover-overlay);
+    background-color: var(--surface-hover);
+    
 }
 .GeralChatMenuButtomText:not(.ativar_opcao):active{
     transform: scale(0.9);
@@ -38,6 +42,7 @@
     background-color: var(--primary-dark);
     color: var(--text-on-primary);
     border: none;
+    box-shadow: inset 0px 0px 5px 2px #11111122;
 }
 
 @media screen and (max-width: 700px) {

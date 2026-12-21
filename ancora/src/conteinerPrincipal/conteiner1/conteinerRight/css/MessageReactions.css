@@ -160,7 +160,7 @@
     justify-content: center;
     gap: 2px;
     padding: 2px 3px;
-    border: 1px solid #f1f1f1;
+    border: 1px solid var(--border);
     border-radius: 50%;
     background: #fff;
     color: var(--text-primary);
@@ -176,7 +176,7 @@
 }
 
 .chatMessageReactionSummary button:hover {
-    border-color: #f1f1f1;
+    border-color: var(--border);
     box-shadow: 0 2px 5px rgba(15, 23, 42, 0.18);
     transform: translateY(-1px);
 }
@@ -184,7 +184,7 @@
 .chatMessageReactionSummary button[aria-pressed="true"] {
     background: #fff;
     font-weight: 600;
-    border-color: #f1f1f1;
+    border-color: var(--border);
 }
 
 .chatMessageReactionCount {
@@ -192,14 +192,17 @@
     line-height: 1;
 }
 
+
 :root[data-theme="dark"] .chatMessageReactionSummary button {
-    border-color: #f1f1f1;
+    border-color: var(--border);
     background: #1f2937;
     color: #f9fafb;
+
 }
 
+
 :root[data-theme="dark"] .chatMessageReactionSummary button[aria-pressed="true"] {
-    border-color: #f1f1f1;
+    border-color: var(--border);
     background: #1f2937;
 }
 

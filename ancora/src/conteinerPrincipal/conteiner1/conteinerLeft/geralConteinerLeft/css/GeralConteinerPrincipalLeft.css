@@ -20,6 +20,7 @@
     border-bottom: 3px solid var(--primary-dark);
     cursor: pointer;
     transition: .2s ease;
+    box-shadow: inset 0px 0px 4px 2px #11111222;
 }
 .widgetEstado:active{
     transition: .2s ease;
@@ -40,3 +41,6 @@
         bottom: calc(76px + env(safe-area-inset-bottom, 0px));
     }
 }
+
+
+

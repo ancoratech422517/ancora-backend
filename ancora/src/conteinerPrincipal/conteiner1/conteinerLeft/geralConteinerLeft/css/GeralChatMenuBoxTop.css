@@ -60,6 +60,7 @@
     border-radius: 50%;
     border-right: 2px solid var(--primary-dark);
     border-bottom: 2px solid var(--primary-dark);
+    box-shadow: inset 0px 0px 4px 2px #11111122;
 
 }
 .ancora{
@@ -100,6 +101,7 @@
     border-radius: 50%;
     border-right: 2px solid var(--primary-dark);
     border-bottom: 2px solid var(--primary-dark);
+    box-shadow: inset 0px 0px 4px 2px #11111122;
 }
 .GeralChatMenuTopIcone b svg{
     width: 35px;

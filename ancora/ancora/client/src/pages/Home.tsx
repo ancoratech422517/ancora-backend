@@ -331,7 +331,7 @@ export default function Home({
       <Toaster position="top-center" />
 
       <header className="site-header">
-        <div className="container nav-wrap">
+        <div className="container nav-wrap branco">
           <Logo />
           <nav className={`main-nav ${mobileOpen ? "is-open" : ""}`} aria-label="Navegação principal">
             <a href="#catalogo" onClick={() => { setCourseOnly(false); setActiveCategory("Todos"); setMobileOpen(false); }}>Comprar</a>
