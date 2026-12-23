@@ -818,10 +818,16 @@ export const useUserStore = create(
             })
             novoSocket.on("nova_aula_enviada" , (data)=>{
               alert("Boas , nova aula adicionada a tuam com sucesso!")
-              fetch(`${url}/buscar_video_turma/${data.nome_turma}/${data.id_admin_turma}`)
-                .then(res=> res.json())
+              fetchComAuth(
+                `${url}/buscar_video_turma/${encodeURIComponent(data.nome_turma)}/${encodeURIComponent(String(data.id_admin_turma))}`,
+                { method: "GET", offlineQueue: false },
+              )
+                .then(res=> res.ok ? res.json() : [])
                 .then(dados=>{
-                  get().set_Dados_Biblioteca_Video_Turma(dados)
+                  get().set_Dados_Biblioteca_Video_Turma(Array.isArray(dados) ? dados : [])
+                })
+                .catch((error) => {
+                  console.warn("Não foi possível atualizar a biblioteca após a notificação da aula.", error)
                 })
             })
 

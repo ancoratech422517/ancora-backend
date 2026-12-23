@@ -100,6 +100,22 @@ export async function MenuMobileAdicionarVideoAula(nome_turma, id_admin_turma, s
             );
         }
 
+        // O registo pode ser concluído mesmo quando o evento Socket.IO não chega
+        // (por exemplo, se o utilizador não estiver na sala ou a ligação cair).
+        // Atualizar diretamente a partir da resposta da API evita depender desse evento.
+        const respostaBiblioteca = await fetchComAuth(
+            `${URLBACKEND}/buscar_video_turma/${encodeURIComponent(nome_turma)}/${encodeURIComponent(String(id_admin_turma))}`,
+            { method: "GET", offlineQueue: false },
+        );
+        if (respostaBiblioteca.ok) {
+            const dadosBiblioteca = await respostaBiblioteca.json();
+            useUserStore.getState().set_Dados_Biblioteca_Video_Turma(
+                    Array.isArray(dadosBiblioteca) ? dadosBiblioteca : [],
+            );
+        } else {
+            console.warn("A aula foi registada, mas a biblioteca não pôde ser recarregada.");
+        }
+
         // 4. Finalização visual
         setTextoProgresso("Aula adicionada com sucesso!");
         setOutroSvg(true);
