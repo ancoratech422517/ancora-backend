@@ -1,5 +1,5 @@
 from flask import Blueprint, current_app, g, jsonify
-from sqlalchemy import func
+from sqlalchemy import cast, func
 
 from models.database import Adicionar_Nova_Aula, AulaVideoVisualizacao, db
 from service.turma_access import user_is_turma_member
@@ -19,7 +19,7 @@ def buscar_video_turma(nome_turma , id_admin_turma):
             return jsonify({"error": "Sem acesso a esta turma"}), 403
         videos_turma = Adicionar_Nova_Aula.query.filter(
             Adicionar_Nova_Aula.nome_Turma == nome_turma,
-            Adicionar_Nova_Aula.id_admin_Turma == admin_id
+            cast(Adicionar_Nova_Aula.id_admin_Turma, db.Text) == str(admin_id)
         ).order_by(
             Adicionar_Nova_Aula.numero_aula.is_(None),
             Adicionar_Nova_Aula.numero_aula.asc(),
