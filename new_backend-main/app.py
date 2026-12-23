@@ -125,6 +125,7 @@ from routes.api_ancora_live import Ancora_Live
 from routes.api_agendar_live_turma import AgendarLiveTurma
 from routes.api_buscar_agenda_turma import Buscar_Agenda_Turma
 from routes.api_adicionar_nova_aula import adicionar_nova_aula
+from routes.api_turma_aulas import turma_aulas_bp
 from routes.api_buscar_video_turma import Buscar_Video_Turma
 from routes.api_buscar_dados_perfil_usuario import Buscar_Dados_Perfil_Usuario
 from routes.api_buscar_dados_estado import DadosEstado
@@ -395,6 +396,14 @@ def setup_database():
             ensure_columns(db.engine, "Agendar_Live_Turma", {
                 "live_vazia_em": "TIMESTAMP",
             })
+            ensure_columns(db.engine, "adicionar_nova_aula", {
+                "numero_aula": "INTEGER",
+                "modulo_aula": "TEXT",
+                "descricao_aula": "TEXT",
+                "objetivos_aula": "TEXT",
+                "codigo_aula": "TEXT",
+                "duracao_segundos": "INTEGER",
+            })
             ensure_columns(db.engine, "Dados_Estado", {
                 "criado_em": "TIMESTAMP",
             })
@@ -452,6 +461,7 @@ app.register_blueprint(Ancora_Live)
 app.register_blueprint(AgendarLiveTurma)
 app.register_blueprint(Buscar_Agenda_Turma)
 app.register_blueprint(adicionar_nova_aula)
+app.register_blueprint(turma_aulas_bp)
 app.register_blueprint(Buscar_Video_Turma)
 app.register_blueprint(Buscar_Dados_Perfil_Usuario)
 app.register_blueprint(DadosEstado)

@@ -736,69 +736,99 @@
     font-weight: 500;
 }
 .ConteinerRightMenuMobileTurmaBox2DivMenuAdminTurmaAddVideo{
-    width: 80%;
-    height: 40%;
+    width: min(600px, 90%);
+    max-height: 88vh;
+    max-height: 88dvh;
     background-color: var(--surface);
     position: absolute;
     bottom: 0;
     right: 0;
     margin-right: 5%;
-    margin-bottom: 17%;
+    margin-bottom: 8%;
     border-bottom: 4px solid var(--teal-600);
     border-radius: 10px;
     box-shadow: var(--shadow-sm);
     display: flex;
     flex-direction: column;
-    text-align: center;
-    align-items: center;
-    justify-content: center;
+    text-align: left;
+    align-items: stretch;
+    justify-content: flex-start;
     gap: 5px;
-    padding: 2%;
+    padding: 18px;
+    overflow-y: auto;
+    z-index: 20;
 }
 .ConteinerRightMenuMobileTurmaBox2DivMenuAdminTurmaAddVideo svg{
     color: var(--teal-600);
     width: 40px;
     height: 40px;
 }
-.ConteinerRightMenuMobileTurmaBox2DivMenuAdminTurmaAddVideo input{
+.ConteinerRightMenuMobileTurmaBox2DivMenuAdminTurmaAddVideo input:not([type="file"]){
     width: 90%;
-    height: 6vh;
+    min-height: 40px;
     border: 1px solid var(--border);
     background-color: var(--surface-3);
     border-radius: 7px;
-    padding-left: 4%;
+    padding: 8px 12px;
     outline-color: var(--teal-600);
-
 }
-.ConteinerRightMenuMobileTurmaBox2DivMenuAdminTurmaAddVideo label{
+.ConteinerRightMenuMobileTurmaBox2DivMenuAdminTurmaAddVideo > label:not(.ConteinerAulaFormArquivo){
     width: 90%;
-    height: 6vh;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 700;
+}
+.ConteinerRightMenuMobileTurmaBox2DivMenuAdminTurmaAddVideo textarea{
+    width: 90%;
+    min-height: 72px;
+    resize: vertical;
     border: 1px solid var(--border);
-    border-style: dotted;
-    background-color: var(--surface-3);
     border-radius: 7px;
+    background-color: var(--surface-3);
+    padding: 9px 12px;
+    font: inherit;
+    outline-color: var(--teal-600);
+}
+.ConteinerRightMenuMobileTurmaBox2DivMenuAdminTurmaAddVideo .ConteinerAulaFormCodigo{
+    min-height: 120px;
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+.ConteinerAulaFormLinha{
     display: flex;
-    text-align: center;
+    width: 90%;
+    gap: 10px;
+}
+.ConteinerAulaFormLinha label{
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    flex-direction: column;
+    gap: 5px;
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 700;
+}
+.ConteinerRightMenuMobileTurmaBox2DivMenuAdminTurmaAddVideo .ConteinerAulaFormArquivo{
+    display: flex;
+    width: 90%;
+    min-height: 42px;
     align-items: center;
     justify-content: center;
+    border: 1px dotted var(--border);
+    border-radius: 7px;
+    background-color: var(--surface-3);
+    color: var(--text, #111827);
     cursor: pointer;
-    transition: .2s ease;
 }
-.ConteinerRightMenuMobileTurmaBox2DivMenuAdminTurmaAddVideo label:hover{
-    transition: .2s ease;
+.ConteinerRightMenuMobileTurmaBox2DivMenuAdminTurmaAddVideo .ConteinerAulaFormArquivo:hover{
     background-color: var(--teal-600);
     color: var(--text-on-primary);
-    border: none;
-
-}
-.ConteinerRightMenuMobileTurmaBox2DivMenuAdminTurmaAddVideo label:active{
-    transform: scale(0.9);
 }
 .ConteinerRightMenuMobileTurmaBox2DivMenuAdminTurmaAddVideo button{
     background-color: var(--teal-600);
     color: var(--text-on-primary);
     width: 90%;
-    height: 6vh;
+    min-height: 42px;
     border: none;
     border-radius: 7px;
     cursor: pointer;
@@ -856,6 +886,29 @@
     gap: 5px;
     padding: 3%;
     font-size: 14px;
+}
+.ConteinerAulaFormLinha input{
+    width: 100% !important;
+}
+@media screen and (max-width: 700px){
+    .ConteinerRightMenuMobileTurmaBox2DivMenuAdminTurmaAddVideo{
+        width: 92%;
+        max-height: 82dvh;
+        margin-right: 4%;
+        margin-bottom: 14%;
+        padding: 14px;
+    }
+
+    .ConteinerAulaFormLinha{
+        flex-direction: column;
+    }
+
+    .ConteinerRightMenuMobileTurmaBox2DivMenuAdminTurmaAddVideo input:not([type="file"]),
+    .ConteinerRightMenuMobileTurmaBox2DivMenuAdminTurmaAddVideo textarea,
+    .ConteinerRightMenuMobileTurmaBox2DivMenuAdminTurmaAddVideo > label:not(.ConteinerAulaFormArquivo),
+    .ConteinerAulaFormLinha{
+        width: 100%;
+    }
 }
 .svgVideoA li{
 

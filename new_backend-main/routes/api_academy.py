@@ -63,6 +63,12 @@ def _lesson_summary(lesson, class_row):
         "teacher_id": class_row.id_admin_Turma,
         "title": lesson.tema_video or "Aula",
         "video_url": lesson.video or "",
+        "lesson_number": lesson.numero_aula,
+        "module": lesson.modulo_aula or "",
+        "description": lesson.descricao_aula or "",
+        "learning_points": lesson.objetivos_aula or "",
+        "starter_code": lesson.codigo_aula or "",
+        "duration_seconds": lesson.duracao_segundos,
     }
 
 

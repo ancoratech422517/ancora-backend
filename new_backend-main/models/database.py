@@ -363,8 +363,92 @@ class Adicionar_Nova_Aula(db.Model):
     id_admin_Turma = db.Column(db.Text ,  default = "none")
     tema_video = db.Column(db.Text , default = "none")
     video = db.Column(db.Text ,  default = "none")
+    numero_aula = db.Column(db.Integer, nullable=True)
+    modulo_aula = db.Column(db.Text, nullable=False, default="")
+    descricao_aula = db.Column(db.Text, nullable=False, default="")
+    objetivos_aula = db.Column(db.Text, nullable=False, default="")
+    codigo_aula = db.Column(db.Text, nullable=False, default="")
+    duracao_segundos = db.Column(db.Integer, nullable=True)
     quantidade_visualização_video = db.Column(db.Text , default = "none")
     quantidade_adoro_video = db.Column(db.Text , default = "none")
+
+
+class AulaVideoVisualizacao(db.Model):
+    __tablename__ = "aula_video_visualizacoes"
+
+    id = db.Column(db.Integer, primary_key=True)
+    aula_id = db.Column(
+        db.Integer,
+        db.ForeignKey("adicionar_nova_aula.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    usuario_id = db.Column(
+        db.Integer,
+        db.ForeignKey("usuarios.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    criado_em = db.Column(
+        db.DateTime,
+        nullable=False,
+        default=_utcnow_naive,
+        server_default=db.func.current_timestamp(),
+    )
+
+
+class AulaVideoAdoro(db.Model):
+    __tablename__ = "aula_video_adoros"
+    __table_args__ = (
+        db.UniqueConstraint("aula_id", "usuario_id", name="uq_aula_video_adoro_usuario"),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    aula_id = db.Column(
+        db.Integer,
+        db.ForeignKey("adicionar_nova_aula.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    usuario_id = db.Column(
+        db.Integer,
+        db.ForeignKey("usuarios.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    criado_em = db.Column(
+        db.DateTime,
+        nullable=False,
+        default=_utcnow_naive,
+        server_default=db.func.current_timestamp(),
+    )
+
+
+class AulaVideoComentario(db.Model):
+    __tablename__ = "aula_video_comentarios"
+
+    id = db.Column(db.Integer, primary_key=True)
+    aula_id = db.Column(
+        db.Integer,
+        db.ForeignKey("adicionar_nova_aula.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    usuario_id = db.Column(
+        db.Integer,
+        db.ForeignKey("usuarios.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    texto = db.Column(db.String(1000), nullable=False)
+    criado_em = db.Column(
+        db.DateTime,
+        nullable=False,
+        default=_utcnow_naive,
+        server_default=db.func.current_timestamp(),
+        index=True,
+    )
+
 
 class Adicionar_dados_estado(db.Model):
     __tablename__ = "Dados_Estado"

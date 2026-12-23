@@ -1023,7 +1023,7 @@ export const useUserStore = create(
             console.log("🔄 Ping para manter sessão viva...")
             fetchComAuth(`${url}/api/me`).catch(() => {})
           }
-        }, 10 * 60 * 1000) // 10 minutos
+        }, 1 * 60 * 1000) // 5 minutos
 
         set({ pingIntervalId: id })
       },

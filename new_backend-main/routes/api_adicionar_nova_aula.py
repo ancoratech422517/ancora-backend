@@ -35,7 +35,6 @@ def gerar_assinatura():
         params = {
             "timestamp": timestamp,
             "folder": "video_aulas",
-            "resource_type": "video",
         }
         return jsonify({
             "signature": cloudinary.utils.api_sign_request(params, api_secret),
@@ -81,11 +80,52 @@ def registrar_aula():
         tema_video = data.get("tema_video") or ""
         if not isinstance(tema_video, str) or len(tema_video) > 200:
             return jsonify({"erro": "Tema da aula inválido"}), 400
+        modulo_aula = data.get("modulo_aula") or ""
+        descricao_aula = data.get("descricao_aula") or ""
+        objetivos_aula = data.get("objetivos_aula") or ""
+        codigo_aula = data.get("codigo_aula") or ""
+        if not isinstance(modulo_aula, str) or len(modulo_aula) > 120:
+            return jsonify({"erro": "Módulo da aula inválido"}), 400
+        if not isinstance(descricao_aula, str) or len(descricao_aula) > 10000:
+            return jsonify({"erro": "Descrição da aula inválida"}), 400
+        if not isinstance(objetivos_aula, str) or len(objetivos_aula) > 5000:
+            return jsonify({"erro": "Objetivos da aula inválidos"}), 400
+        if not isinstance(codigo_aula, str) or len(codigo_aula) > 20000:
+            return jsonify({"erro": "Código inicial da aula inválido"}), 400
+
+        numero_aula = data.get("numero_aula")
+        if numero_aula in ("", None):
+            numero_aula = None
+        else:
+            try:
+                numero_aula = int(numero_aula)
+            except (TypeError, ValueError):
+                return jsonify({"erro": "Número da aula inválido"}), 400
+            if not 1 <= numero_aula <= 10000:
+                return jsonify({"erro": "Número da aula inválido"}), 400
+
+        duracao_segundos = data.get("duracao_segundos")
+        if duracao_segundos in ("", None):
+            duracao_segundos = None
+        else:
+            try:
+                duracao_segundos = int(float(duracao_segundos))
+            except (TypeError, ValueError, OverflowError):
+                return jsonify({"erro": "Duração da aula inválida"}), 400
+            if not 0 <= duracao_segundos <= 43200:
+                return jsonify({"erro": "Duração da aula inválida"}), 400
+
         nova_aula = Adicionar_Nova_Aula(
             nome_Turma=nome_turma,
             id_admin_Turma=user_id,
             tema_video=tema_video.strip(),
             video=video_url,
+            numero_aula=numero_aula,
+            modulo_aula=modulo_aula.strip(),
+            descricao_aula=descricao_aula.strip(),
+            objetivos_aula=objetivos_aula.strip(),
+            codigo_aula=codigo_aula,
+            duracao_segundos=duracao_segundos,
         )
         db.session.add(nova_aula)
         db.session.commit()

@@ -1,8 +1,12 @@
-from flask import Blueprint, g, jsonify
-from models.database import Adicionar_Nova_Aula
-from sqlalchemy import desc
+from flask import Blueprint, current_app, g, jsonify
+from sqlalchemy import func
+
+from models.database import Adicionar_Nova_Aula, AulaVideoVisualizacao, db
 from service.turma_access import user_is_turma_member
+
 Buscar_Video_Turma = Blueprint("buscar_video_turma" , __name__)
+
+
 @Buscar_Video_Turma.route("/buscar_video_turma/<nome_turma>/<id_admin_turma>" , methods = ["GET"])
 def buscar_video_turma(nome_turma , id_admin_turma):
     try:
@@ -16,26 +20,43 @@ def buscar_video_turma(nome_turma , id_admin_turma):
         videos_turma = Adicionar_Nova_Aula.query.filter(
             Adicionar_Nova_Aula.nome_Turma == nome_turma,
             Adicionar_Nova_Aula.id_admin_Turma == admin_id
-        ).order_by(Adicionar_Nova_Aula.id.desc()).all()
+        ).order_by(
+            Adicionar_Nova_Aula.numero_aula.is_(None),
+            Adicionar_Nova_Aula.numero_aula.asc(),
+            Adicionar_Nova_Aula.id.asc(),
+        ).all()
         
         if not videos_turma:
-            print("nenhum video nesta turma")
             return jsonify([])
         else:
+            lesson_ids = [video.id for video in videos_turma]
+            view_counts = dict(
+                db.session.query(
+                    AulaVideoVisualizacao.aula_id,
+                    func.count(AulaVideoVisualizacao.id),
+                )
+                .filter(AulaVideoVisualizacao.aula_id.in_(lesson_ids))
+                .group_by(AulaVideoVisualizacao.aula_id)
+                .all()
+            )
             videos = []
             for video in videos_turma:
                 item = {
-                    "nome_turma":video.nome_Turma,
-                    "id_admin_turma":video.id_admin_Turma,
-                    "url_video":video.video,
-                    "tema_video":video.tema_video
+                    "id_aula": video.id,
+                    "nome_turma": video.nome_Turma,
+                    "id_admin_turma": video.id_admin_Turma,
+                    "url_video": video.video,
+                    "tema_video": video.tema_video,
+                    "numero_aula": video.numero_aula,
+                    "modulo_aula": video.modulo_aula or "",
+                    "descricao_aula": video.descricao_aula or "",
+                    "objetivos_aula": video.objetivos_aula or "",
+                    "codigo_aula": video.codigo_aula or "",
+                    "duracao_segundos": video.duracao_segundos,
+                    "visualizacoes": view_counts.get(video.id, 0),
                 }
                 videos.append(item)
-            print("videos carregados com sucesso!")
             return jsonify(videos)
-    except Exception as erro:
-
-        print(f"erro ao carregar os videos:{erro}")
-        return jsonify({"resposta":f"erro ao carregar os videos:{erro}"})
-    
-        
+    except Exception:
+        current_app.logger.exception("Falha ao carregar aulas da turma")
+        return jsonify({"error": "Erro ao carregar as aulas"}), 500

@@ -87,9 +87,26 @@ export default function ConteinerRightMenuMobile () {
                             <path d="M1 3.5A1.5 1.5 0 0 1 2.5 2h2.764c.958 0 1.76.56 2.311 1.184C7.985 3.648 8.48 4 9 4h4.5A1.5 1.5 0 0 1 15 5.5v7a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 1 12.5zM2.5 3a.5.5 0 0 0-.5.5V6h12v-.5a.5.5 0 0 0-.5-.5H9c-.964 0-1.71-.629-2.174-1.154C6.374 3.334 5.82 3 5.264 3zM14 7H2v5.5a.5.5 0 0 0 .5.5h11a.5.5 0 0 0 .5-.5z"/>
                         </svg>
                         <h3>Adicionar nova aula</h3>
-                        <input type="text" placeholder="Digite o tema e o numero da lição" id="tema_video" />
-                        <label htmlFor="video">carregar video aula</label>
-                        <input type="file" style={{display:"none"}} id="video" />
+                        <label htmlFor="tema_video">Título da aula</label>
+                        <input type="text" placeholder="Ex.: Introdução ao tema" id="tema_video" maxLength={200} />
+                        <div className="ConteinerAulaFormLinha">
+                            <label>
+                                Número da aula
+                                <input type="number" id="numero_aula" min="1" max="10000" placeholder="Opcional" />
+                            </label>
+                            <label>
+                                Módulo
+                                <input type="text" id="modulo_aula" maxLength={120} placeholder="Ex.: Fundamentos" />
+                            </label>
+                        </div>
+                        <label htmlFor="descricao_aula">Descrição</label>
+                        <textarea id="descricao_aula" maxLength={10000} placeholder="O que será abordado nesta aula?" />
+                        <label htmlFor="objetivos_aula">Pontos de aprendizagem (um por linha)</label>
+                        <textarea id="objetivos_aula" maxLength={5000} placeholder={"Identificar os conceitos principais\nAplicar o conteúdo"} />
+                        <label htmlFor="codigo_aula">Código inicial / material de prática</label>
+                        <textarea id="codigo_aula" maxLength={20000} placeholder="Opcional" className="ConteinerAulaFormCodigo" />
+                        <label htmlFor="video" className="ConteinerAulaFormArquivo">carregar vídeo aula</label>
+                        <input type="file" accept="video/*" style={{display:"none"}} id="video" />
                         <button onClick={()=>{MenuMobileAdicionarVideoAula(nome_Turma,id_admin_turma , setProgresso, setEstadoProgresso , setTextoProgresso , setOutroSvg , setEstadoConteinerAdicionarVideo)}}>Adicionar Aula</button>
                         {condicaoEstadoProgresso()}
                     </div>
@@ -254,7 +271,7 @@ export default function ConteinerRightMenuMobile () {
             case true:
                 return (
                     <div className="ConteinerRightMenuMobileTurmaBox2DivMenuAdminTurmaAgendarLiveRespostaMenssage">
-                        <b>agena marcada com sucsso</b>
+                        <b>agenda marcada com sucsso</b>
                     </div>
                 )
         }
@@ -476,15 +493,18 @@ export default function ConteinerRightMenuMobile () {
                                 Dados_Biblioteca_Video_Turma.map((dados, index)=>(
                                     <div
                                         key={`${dados.url_video || "aula"}-${index}`}
-                                        onClick={()=>{set_EstadoConteinerVideoTurmaExibir(true) , set_Dados_Video_Atual_Click(dados.url_video)}}
+                                        onClick={()=>{set_Dados_Video_Atual_Click(dados); set_EstadoConteinerVideoTurmaExibir(true)}}
+                                        onKeyDown={(event)=>{if(event.key === "Enter" || event.key === " "){event.preventDefault(); set_Dados_Video_Atual_Click(dados); set_EstadoConteinerVideoTurmaExibir(true)}}}
+                                        role="button"
+                                        tabIndex={0}
                                         className="ConteinerRightMenuMobileTurmaBox2DivConteinersProximaDados3ScrollDados"
                                     >
                                         <div className="ConteinerRightMenuMobileTurmaBox2DivConteinersProximaDados3ScrollDadosMedia">
-                                            <video src={getUrlVideo(dados.url_video)} controls ></video>
+                                            <video src={getUrlVideo(dados.url_video)} muted preload="metadata" playsInline />
                                         </div>
                                         <div className="ConteinerRightMenuMobileTurmaBox2DivConteinersProximaDados3ScrollDadosCont">
                                             <li>{dados.tema_video}</li>
-                                            <li>12min - 37 visualização</li>
+                                            <li>{dados.modulo_aula || `Aula ${dados.numero_aula || index + 1}`}</li>
                                         </div>
                                     </div>
                                 ))

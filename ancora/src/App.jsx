@@ -22,6 +22,7 @@ import { preparePrivateMediaStorage } from './utils/privateMediaStorage'
 import ContainerLoading from './components/ContainerLoading'
 import { ASSISTANT_CHAT_TYPE } from './conteinerPrincipal/assistente/assistantConfig'
 import OfflineSyncIndicator from './components/OfflineSyncIndicator'
+import ClassLessonPlayer from './conteinerPrincipal/conteiner1/conteinerRight/ClassLessonPlayer'
 
 class ConteinerRenderErrorBoundary extends Component {
   state = { error: null }
@@ -72,6 +73,7 @@ function App() {
     set_Dados_Video_Atual_Click,
     Dados_Video_Atual_Click,
     Dados_Biblioteca_Video_Turma,
+    DadosTurmaAtual,
     EstadoChamadaGrupo,
     ChatAtivo,
     chatThemeId
@@ -92,55 +94,17 @@ function App() {
 
   }
   
-  const getUrlVideo = (url) => {
-  if (!url) return "";
-    // Verifica se a URL já começa com http ou https
-    const isUrlCompleta = url.startsWith("http://") || url.startsWith("https://");
-    
-    return isUrlCompleta ? url : `${urlBancoDeDados}/${url}`;
-  };
-
   const condicaoEstadoConteinerTurmaVideoExibir = ()=>{
     switch(EstadoConteinerVideoTurmaExibir){
       case true:
         return(
-            <div className="ConteinerViseualizacaoVideoTurma">
-
-              <div className="ConteinerViseualizacaoVideoTurmaConteiner">
-                  <div className="ConteinerViseualizacaoVideoTurmaConteinerListaVideo">
-                    <div className="ConteinerViseualizacaoVideoTurmaConteinerListaVideoMenuTop">
-                      <b>Âncora Ecommerce</b>
-                      <li> Aproveite o seu Curso de Javascript</li>
-                    </div>
-
-                    <div className="ConteinerViseualizacaoVideoTurmaConteinerListaVideoScroll">
-                      {Array.isArray(Dados_Biblioteca_Video_Turma) && Dados_Biblioteca_Video_Turma.map((dados, index)=>{
-                        return(
-                            <div key={`${dados.url_video || "aula"}-${index}`} onClick={()=>{set_Dados_Video_Atual_Click(getUrlVideo(dados.url_video))}} className="ConteinerViseualizacaoVideoTurmaConteinerListaVideoScrollDados">
-
-                              <div className="ConteinerViseualizacaoVideoTurmaConteinerListaVideoScrollDadosVideo">
-                                <video src={getUrlVideo(dados.url_video)} ></video>
-                              </div>
-                              
-                              <div className="ConteinerViseualizacaoVideoTurmaConteinerListaVideoScrollDadosCont">
-                                  <b>{dados.tema_video}</b>
-                                  <li>Mete sempre em pratica o que aprendes</li>
-                              </div>
-                            </div>
-
-                        )
-                      })}
-                      
-                    </div>
-
-                  </div>
-                  <div className="ConteinerViseualizacaoVideoTurmaConteinerVideo">
-                    <video src={getUrlVideo(Dados_Video_Atual_Click)} controls autoCapitalize=''></video>
-                  </div>
-                  <div onClick={()=>{set_EstadoConteinerVideoTurmaExibir(false)}} className="ConteinerViseualizacaoVideoTurmaConteinerClose">x</div>
-              </div>
-            </div>
-
+          <ClassLessonPlayer
+            lesson={Dados_Video_Atual_Click}
+            lessons={Dados_Biblioteca_Video_Turma}
+            classInfo={DadosTurmaAtual}
+            onClose={() => set_EstadoConteinerVideoTurmaExibir(false)}
+            onLessonChange={set_Dados_Video_Atual_Click}
+          />
         )
     }
   }

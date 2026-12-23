@@ -7,10 +7,11 @@ export async function MenuMobileAdicionarVideoAula(nome_turma, id_admin_turma, s
     const mySocket = useUserStore.getState().socket;
     const tema_video = document.getElementById("tema_video").value;
     const inputVideo = document.getElementById("video");
-    
-    // Configurações do seu Cloudinary
-    const CLOUD_NAME = "dxvnntal1"; 
-    const UPLOAD_PRESET = "minha_turma_preset"; // O nome que criaste no painel
+    const numeroAulaValue = document.getElementById("numero_aula")?.value.trim() || "";
+    const moduloAula = document.getElementById("modulo_aula")?.value.trim() || "";
+    const descricaoAula = document.getElementById("descricao_aula")?.value.trim() || "";
+    const objetivosAula = document.getElementById("objetivos_aula")?.value.trim() || "";
+    const codigoAula = document.getElementById("codigo_aula")?.value || "";
 
     if (tema_video.trim() === "" || !inputVideo.files || inputVideo.files.length === 0) {
         alert("Preencha o tema e selecione um vídeo.");
@@ -23,19 +24,46 @@ export async function MenuMobileAdicionarVideoAula(nome_turma, id_admin_turma, s
         setEstadoProgresso(true);
         setTextoProgresso("Enviando vídeo...");
 
-        // 1. Preparar dados para o Cloudinary (Unsigned)
+        const parametrosAssinatura = new URLSearchParams({
+            id_admin_turma: String(id_admin_turma),
+            nome_turma,
+        });
+        const respostaAssinatura = await fetchComAuth(
+            `${URLBACKEND}/gerar_assinatura?${parametrosAssinatura}`,
+            { method: "GET", offlineQueue: false },
+        );
+        const dadosAssinatura = await respostaAssinatura.json().catch(() => ({}));
+        if (!respostaAssinatura.ok) {
+            throw new Error(
+                dadosAssinatura?.erro
+                    || dadosAssinatura?.error?.message
+                    || "Não foi possível preparar o upload do vídeo.",
+            );
+        }
+        if (
+            !dadosAssinatura.api_key
+            || !dadosAssinatura.signature
+            || !dadosAssinatura.timestamp
+            || !dadosAssinatura.cloud_name
+        ) {
+            throw new Error("O servidor devolveu uma assinatura de upload incompleta.");
+        }
+
         const formData = new FormData();
         formData.append("file", arquivo);
-        formData.append("upload_preset", UPLOAD_PRESET);
-        formData.append("resource_type", "video");
+        formData.append("api_key", dadosAssinatura.api_key);
+        formData.append("timestamp", String(dadosAssinatura.timestamp));
+        formData.append("signature", dadosAssinatura.signature);
+        formData.append("folder", "video_aulas");
 
-        // 2. Upload direto para o Cloudinary
         const cloudinaryResponse = await axios.post(
-            `https://api.cloudinary.com/v1_1/${CLOUD_NAME}/video/upload`,
+            `https://api.cloudinary.com/v1_1/${dadosAssinatura.cloud_name}/video/upload`,
             formData,
             {
                 onUploadProgress: (progressEvent) => {
-                    const percentCompleted = Math.round((progressEvent.loaded * 100) / progressEvent.total);
+                    const percentCompleted = progressEvent.total
+                        ? Math.round((progressEvent.loaded * 100) / progressEvent.total)
+                        : 0;
                     setProgresso(percentCompleted);
                 }
             }
@@ -43,7 +71,6 @@ export async function MenuMobileAdicionarVideoAula(nome_turma, id_admin_turma, s
 
         const videoUrl = cloudinaryResponse.data.secure_url;
 
-        // 3. Registrar apenas a URL no seu backend
         setTextoProgresso("Registrando aula...");
         const respostaAula = await fetchComAuth(`${URLBACKEND}/registrar_aula`, {
             method: "POST",
@@ -51,13 +78,22 @@ export async function MenuMobileAdicionarVideoAula(nome_turma, id_admin_turma, s
                 nome_turma,
                 id_admin_turma,
                 tema_video,
-                video_url: videoUrl
+                video_url: videoUrl,
+                numero_aula: numeroAulaValue || null,
+                modulo_aula: moduloAula,
+                descricao_aula: descricaoAula,
+                objetivos_aula: objetivosAula,
+                codigo_aula: codigoAula,
+                duracao_segundos: Number.isFinite(cloudinaryResponse.data.duration)
+                    ? Math.round(cloudinaryResponse.data.duration)
+                    : null,
             }),
         });
         if (!respostaAula.ok) {
-            const erroAula = await respostaAula.json();
+            const erroAula = await respostaAula.json().catch(() => ({}));
             throw new Error(
-                erroAula?.error?.message
+                erroAula?.erro
+                    || erroAula?.error?.message
                     || erroAula?.error
                     || erroAula?.mensagem
                     || "Não foi possível registar a aula.",
@@ -67,6 +103,11 @@ export async function MenuMobileAdicionarVideoAula(nome_turma, id_admin_turma, s
         // 4. Finalização visual
         setTextoProgresso("Aula adicionada com sucesso!");
         setOutroSvg(true);
+        ["tema_video", "numero_aula", "modulo_aula", "descricao_aula", "objetivos_aula", "codigo_aula", "video"]
+            .forEach((id) => {
+                const field = document.getElementById(id);
+                if (field) field.value = "";
+            });
         
         // Notifica via socket
         mySocket.emit("buscar_nova_aula", { nome_turma, id_admin_turma });
@@ -81,7 +122,8 @@ export async function MenuMobileAdicionarVideoAula(nome_turma, id_admin_turma, s
 
     } catch (error) {
         console.error("Erro no fluxo de upload:", error);
-        const mensagemErro = error.response?.data?.error?.message
+        const mensagemErro = error.response?.data?.erro
+            || error.response?.data?.error?.message
             || error.message
             || "Erro de conexão";
         alert("Falha no envio: " + mensagemErro);
