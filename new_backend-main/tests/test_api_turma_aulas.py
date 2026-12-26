@@ -104,7 +104,7 @@ class TurmaAulasApiTests(unittest.TestCase):
         base_url = f"/api/turma/aulas/{self.lesson_id}"
 
         self.assertEqual(self.client.post(f"{base_url}/visualizacoes").status_code, 200)
-        self.assertEqual(self.client.post(f"{base_url}/visualizacoes").get_json()["views"], 2)
+        self.assertEqual(self.client.post(f"{base_url}/visualizacoes").get_json()["views"], 1)
 
         like_url = f"{base_url}/adoro"
         self.assertEqual(
@@ -131,9 +131,9 @@ class TurmaAulasApiTests(unittest.TestCase):
         self.assertEqual(comments["items"][0]["body"], "Tenho uma dúvida sobre este ponto.")
 
         engagement = self.client.get(f"{base_url}/interacoes").get_json()
-        self.assertEqual(engagement, {"views": 2, "likes": 0, "liked": False, "comments": 1})
+        self.assertEqual(engagement, {"views": 1, "likes": 0, "liked": False, "comments": 1})
         with self.app.app_context():
-            self.assertEqual(AulaVideoVisualizacao.query.count(), 2)
+            self.assertEqual(AulaVideoVisualizacao.query.count(), 1)
             self.assertEqual(AulaVideoAdoro.query.count(), 0)
             self.assertEqual(AulaVideoComentario.query.count(), 1)
 
@@ -167,6 +167,19 @@ class TurmaAulasApiTests(unittest.TestCase):
         self.assertEqual(lesson["codigo_aula"], "console.log('Olá')")
         self.assertEqual(lesson["duracao_segundos"], 120)
         self.assertEqual(lesson["visualizacoes"], 2)
+
+    def test_turma_progress_is_calculated_from_student_interactions_and_presence(self):
+        self.authenticate(2)
+        with patch("routes.api_turma_aulas.usuarios_online", {"2": "sid"}):
+            response = self.client.get("/api/turma/turmas/1/Matematica/progresso")
+
+        self.assertEqual(response.status_code, 200)
+        progress = response.get_json()
+        self.assertEqual(progress["total_lessons"], 1)
+        self.assertEqual(progress["total_students"], 1)
+        self.assertEqual(progress["online_students"], 1)
+        self.assertGreater(progress["progress"], 0)
+        self.assertGreater(progress["engagement"], 0)
 
     def test_admin_can_register_lesson_metadata(self):
         self.authenticate(1)

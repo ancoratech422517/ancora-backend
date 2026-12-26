@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import "./css/ConteinerRightMenuMobile.css"
 import "./css/ConteinerRightMenuMobileTurma.css"
 import Cart from "../../components/conteinerSvg/cart";
@@ -70,6 +70,47 @@ export default function ConteinerRightMenuMobile () {
     const [textoProgresso , setTextoProgresso] = useState("Aguarde...")
     const [outroSVG , setOutroSvg] = useState(false)
     const [estadoLoadingAgendamentoLive , setestadoLoadingAgendamentoLive] = useState(false)
+    const [progressoTurma, setProgressoTurma] = useState({
+        engagement: 0,
+        progress: 0,
+        completed_lessons: 0,
+        total_lessons: 0,
+        total_students: 0,
+        online_students: 0,
+    })
+
+    useEffect(() => {
+        const nomeTurma = DadosTurmaAtual?.nome_Turma
+        const idAdmin = DadosTurmaAtual?.id_admin_Turma
+        if (!nomeTurma || idAdmin == null || !urlBancoDeDados) {
+            setProgressoTurma({
+                engagement: 0,
+                progress: 0,
+                completed_lessons: 0,
+                total_lessons: Dados_Biblioteca_Video_Turma?.length || 0,
+                total_students: 0,
+                online_students: 0,
+            })
+            return
+        }
+
+        const controller = new AbortController()
+        fetch(
+            `${urlBancoDeDados}/api/turma/turmas/${encodeURIComponent(String(idAdmin))}/${encodeURIComponent(nomeTurma)}/progresso`,
+            { credentials: "include", signal: controller.signal },
+        )
+            .then((response) => response.ok ? response.json() : null)
+            .then((dados) => {
+                if (dados) setProgressoTurma(dados)
+            })
+            .catch((error) => {
+                if (error.name !== "AbortError") {
+                    console.warn("Não foi possível calcular o progresso da turma.", error)
+                }
+            })
+
+        return () => controller.abort()
+    }, [DadosTurmaAtual?.nome_Turma, DadosTurmaAtual?.id_admin_Turma, urlBancoDeDados, Dados_Biblioteca_Video_Turma?.length])
     const condicao_estadoLoadingAgendamentoLive = ()=>{
         switch(estadoLoadingAgendamentoLive){
             case true:
@@ -564,7 +605,7 @@ export default function ConteinerRightMenuMobile () {
                                         <li>Engajamento</li>
                                     </div>
                                     <div className="ConteinerRightMenuMobileTurmaBox1CaxaDados">
-                                        <strong>87%</strong>
+                                        <strong>{progressoTurma.engagement}%</strong>
                                     </div>
                                 </div>
                                 
@@ -573,15 +614,18 @@ export default function ConteinerRightMenuMobile () {
                             <div className="ConteinerRightMenuMobileTurmaBox2">
                                 <div className="ConteinerRightMenuMobileTurmaBox2Div">
                                     <b>Progresso Geral</b>
-                                    <li>72%</li>
+                                    <li>{progressoTurma.progress}%</li>
                                 </div>
                                 <div className="ConteinerRightMenuMobileTurmaBox2Div">
                                     <div className="ConteinerRightMenuMobileTurmaBox2DivLoading">
-                                        <div className="ConteinerRightMenuMobileTurmaBox2DivLoadingLiquido"></div>
+                                        <div
+                                            className="ConteinerRightMenuMobileTurmaBox2DivLoadingLiquido"
+                                            style={{ width: `${progressoTurma.progress}%` }}
+                                        ></div>
                                     </div>
                                 </div>
                                 <div className="ConteinerRightMenuMobileTurmaBox2Div">
-                                    <li>17 de 30 aulas concluidas</li>
+                                    <li>{progressoTurma.completed_lessons} de {progressoTurma.total_lessons} aulas concluídas</li>
                                 </div>
                             </div>
 

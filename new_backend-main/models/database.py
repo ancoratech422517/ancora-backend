@@ -375,6 +375,13 @@ class Adicionar_Nova_Aula(db.Model):
 
 class AulaVideoVisualizacao(db.Model):
     __tablename__ = "aula_video_visualizacoes"
+    __table_args__ = (
+        db.UniqueConstraint(
+            "aula_id",
+            "usuario_id",
+            name="uq_aula_video_visualizacao_usuario",
+        ),
+    )
 
     id = db.Column(db.Integer, primary_key=True)
     aula_id = db.Column(

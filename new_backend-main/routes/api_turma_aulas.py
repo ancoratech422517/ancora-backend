@@ -1,5 +1,6 @@
 from flask import Blueprint, current_app, g, jsonify, request
-from sqlalchemy import func
+from sqlalchemy import cast, func
+from sqlalchemy.exc import IntegrityError
 
 from models.database import (
     Adicionar_Nova_Aula,
@@ -7,12 +8,97 @@ from models.database import (
     AulaVideoComentario,
     AulaVideoVisualizacao,
     Usuario,
+    Turma_Aula,
     db,
 )
 from service.turma_access import user_is_turma_member
+from routes.websoket_conectUser import usuarios_online
 
 
 turma_aulas_bp = Blueprint("turma_aulas", __name__, url_prefix="/api/turma")
+
+
+@turma_aulas_bp.route(
+    "/turmas/<int:id_admin_turma>/<path:nome_turma>/progresso",
+    methods=["GET"],
+)
+def progresso_turma(id_admin_turma, nome_turma):
+    try:
+        usuario_id = int(g.principal["sub"])
+    except (AttributeError, KeyError, TypeError, ValueError):
+        return jsonify({"error": "Sessão inválida"}), 401
+
+    if not user_is_turma_member(usuario_id, id_admin_turma, nome_turma):
+        return jsonify({"error": "Sem acesso a esta turma"}), 403
+
+    memberships = Turma_Aula.query.filter(
+        Turma_Aula.id_admin_Turma == id_admin_turma,
+        Turma_Aula.nome_Turma == nome_turma,
+    ).all()
+    student_ids = {
+        int(row.id_aluno_Turma)
+        for row in memberships
+        if str(row.id_aluno_Turma).isdigit()
+        and int(row.id_aluno_Turma) != id_admin_turma
+    }
+    lessons = Adicionar_Nova_Aula.query.filter(
+        Adicionar_Nova_Aula.nome_Turma == nome_turma,
+        cast(Adicionar_Nova_Aula.id_admin_Turma, db.Text) == str(id_admin_turma),
+    ).all()
+    lesson_ids = [lesson.id for lesson in lessons]
+
+    if not student_ids or not lesson_ids:
+        return jsonify({
+            "engagement": 0,
+            "progress": 0,
+            "completed_lessons": 0,
+            "total_lessons": len(lesson_ids),
+            "total_students": len(student_ids),
+            "online_students": sum(str(student_id) in usuarios_online for student_id in student_ids),
+        })
+
+    capacity = len(student_ids) * len(lesson_ids)
+    views = AulaVideoVisualizacao.query.filter(
+        AulaVideoVisualizacao.aula_id.in_(lesson_ids),
+        AulaVideoVisualizacao.usuario_id.in_(student_ids),
+    ).all()
+    likes = AulaVideoAdoro.query.filter(
+        AulaVideoAdoro.aula_id.in_(lesson_ids),
+        AulaVideoAdoro.usuario_id.in_(student_ids),
+    ).all()
+    comments = AulaVideoComentario.query.filter(
+        AulaVideoComentario.aula_id.in_(lesson_ids),
+        AulaVideoComentario.usuario_id.in_(student_ids),
+    ).all()
+
+    view_pairs = {(row.aula_id, row.usuario_id) for row in views}
+    like_pairs = {(row.aula_id, row.usuario_id) for row in likes}
+    comment_pairs = {(row.aula_id, row.usuario_id) for row in comments}
+    online_students = sum(str(student_id) in usuarios_online for student_id in student_ids)
+
+    view_ratio = len(view_pairs) / capacity
+    like_ratio = len(like_pairs) / capacity
+    comment_ratio = len(comment_pairs) / capacity
+    presence_ratio = online_students / len(student_ids)
+    progress = round(
+        (view_ratio * 50 + like_ratio * 20 + comment_ratio * 20 + presence_ratio * 10) * 100
+    )
+    engagement = round(
+        (view_ratio * 35 + like_ratio * 30 + comment_ratio * 25 + presence_ratio * 10) * 100
+    )
+    completed_lessons = sum(
+        all((lesson_id, student_id) in view_pairs for student_id in student_ids)
+        for lesson_id in lesson_ids
+    )
+
+    return jsonify({
+        "engagement": min(100, engagement),
+        "progress": min(100, progress),
+        "completed_lessons": completed_lessons,
+        "total_lessons": len(lesson_ids),
+        "total_students": len(student_ids),
+        "online_students": online_students,
+    })
 
 
 def _aula_autorizada(aula_id):
@@ -84,13 +170,23 @@ def registar_visualizacao_aula(aula_id):
     if error:
         return error
 
-    try:
-        db.session.add(AulaVideoVisualizacao(aula_id=aula.id, usuario_id=usuario.id))
-        db.session.commit()
-    except Exception:
-        db.session.rollback()
-        current_app.logger.exception("Falha ao registar visualização da aula")
-        return jsonify({"error": "Não foi possível registar a visualização"}), 500
+    visualizacao = AulaVideoVisualizacao.query.filter_by(
+        aula_id=aula.id,
+        usuario_id=usuario.id,
+    ).first()
+    if visualizacao is None:
+        try:
+            db.session.add(
+                AulaVideoVisualizacao(aula_id=aula.id, usuario_id=usuario.id)
+            )
+            db.session.commit()
+        except IntegrityError:
+            # Outra requisição pode ter registado a mesma visualização em simultâneo.
+            db.session.rollback()
+        except Exception:
+            db.session.rollback()
+            current_app.logger.exception("Falha ao registar visualização da aula")
+            return jsonify({"error": "Não foi possível registar a visualização"}), 500
 
     return jsonify({"views": _engagement(aula, usuario.id)["views"]})
 
