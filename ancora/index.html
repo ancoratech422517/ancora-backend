@@ -13,9 +13,21 @@
       onload="this.media='all'"
     />
     <title>Âncora E-commerce</title>
+    <style>
+      #root{visibility:hidden}
+      #ancora-opening-shell{position:fixed;inset:0;z-index:2147483647;width:100%;height:100%;border:0;background:#fff}
+    </style>
   </head>
   <body>
+    <iframe id="ancora-opening-shell" src="/ancora-opening.html" title="A iniciar a Âncora"></iframe>
     <div id="root"></div>
+    <script>
+      window.addEventListener("message", function (event) {
+        if (event.origin !== window.location.origin || event.data?.type !== "ancora-opening-complete") return
+        document.getElementById("root").style.visibility = "visible"
+        document.getElementById("ancora-opening-shell").remove()
+      })
+    </script>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

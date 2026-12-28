@@ -80,7 +80,6 @@ function App() {
   } = useUserStore()
   const [sessaoInicializada, setSessaoInicializada] = useState(false)
   const [navegacaoDuranteSessao, setNavegacaoDuranteSessao] = useState(false)
-  const [aberturaVisivel, setAberturaVisivel] = useState(true)
   const navegacaoDuranteSessaoRef = useRef(false)
   const buscouNotificacoes = useRef(false)
   const jaChegouSessao = useRef(false)
@@ -143,15 +142,6 @@ function App() {
     preparePrivateMediaStorage().catch((error) => {
       console.error("Não foi possível preparar o armazenamento privado da Âncora:", error)
     })
-  }, [])
-
-  useEffect(() => {
-    const handleAbertura = (event) => {
-      if (event.data?.type !== 'ancora-opening-complete') return
-      setAberturaVisivel(false)
-    }
-    window.addEventListener('message', handleAbertura)
-    return () => window.removeEventListener('message', handleAbertura)
   }, [])
 
   useEffect(() => {
@@ -288,23 +278,15 @@ function App() {
   }
 
   return (
-    <>
-      {aberturaVisivel && (
-        <iframe
-          className="ancora-opening"
-          src="/ancora-opening.html"
-          title="A iniciar a Âncora"
-        />
-      )}
-      <section
-        className={`conteinerPrincipal${assistantChatActive ? " assistantOpen" : ""}${academyActive ? " academyOpen" : ""}`}
-        data-chat-theme-palette={
-          chatThemeId !== DEFAULT_CHAT_THEME.id
-            ? chatThemeId
-            : undefined
-        }
-        style={chatThemePalette?.style}
-      >
+    <section
+      className={`conteinerPrincipal${assistantChatActive ? " assistantOpen" : ""}${academyActive ? " academyOpen" : ""}`}
+      data-chat-theme-palette={
+        chatThemeId !== DEFAULT_CHAT_THEME.id
+          ? chatThemeId
+          : undefined
+      }
+      style={chatThemePalette?.style}
+    >
       <OfflineSyncIndicator />
       {containerAtual !== "conteiner6" && !academyActive && !walletActive && (
         <MenuConteinerLeft
@@ -325,9 +307,8 @@ function App() {
         {condicaoEstadoChamadaGrupo()}
         </Suspense>
       </div>
-        <VoiceCallOverlay />
-      </section>
-    </>
+      <VoiceCallOverlay />
+    </section>
   )
 }
 
