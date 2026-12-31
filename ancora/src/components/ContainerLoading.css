@@ -23,6 +23,15 @@
   transform-origin: center;
 }
 
+.container-loading-explosion {
+  display: block;
+  width: 160px;
+  height: 150px;
+  border: 0;
+  background: transparent;
+  pointer-events: none;
+}
+
 .container-loading-items {
   position: absolute;
   top: 20px;
